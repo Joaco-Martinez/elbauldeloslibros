@@ -41,6 +41,12 @@ const momentosPorLibro: Record<string, MomentoId[]> = {
   'el-ego-es-el-enemigo': ['trabajo', 'emprender', 'conocerme'],
   'el-poder-de-las-palabras': ['vinculos', 'ansiedad', 'conocerme'],
 
+  'la-felicidad': ['sentido', 'conocerme'],
+  'el-duelo': ['dificil', 'sentido'],
+  'la-soledad': ['conocerme', 'dificil', 'vinculos'],
+  '50-capsulas-de-amor-propio': ['conocerme', 'ansiedad', 'vinculos'],
+  'mi-psicologa-me-dijo': ['vinculos', 'conocerme', 'ansiedad'],
+
   // Finanzas y negocios
   'como-ganar-amigos': ['vinculos', 'trabajo'],
   'padre-rico-padre-pobre': ['plata', 'invertir', 'emprender'],
@@ -49,9 +55,14 @@ const momentosPorLibro: Record<string, MomentoId[]> = {
   'de-cero-a-uno': ['emprender', 'trabajo'],
   'el-millonario-de-la-puerta-de-al-lado': ['plata', 'habitos'],
   'el-hombre-mas-rico-de-babilonia': ['plata', 'habitos', 'invertir'],
+  'las-48-leyes-del-poder': ['trabajo', 'emprender', 'vinculos'],
 
   // Romance
   'el-dia-que-dejo-de-nevar-en-alaska': ['leer', 'dificil'],
+  'donde-habitan-las-sirenas': ['leer'],
+  'cuando-no-queden-mas-estrellas-que-contar': ['leer', 'dificil'],
+  'el-color-de-las-cosas-invisibles': ['leer'],
+  'alas-de-sangre': ['leer'],
 
   // Filosofía
   '50-proverbios-estoicos': ['ansiedad', 'presente', 'dificil'],
