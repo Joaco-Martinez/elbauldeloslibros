@@ -55,6 +55,7 @@ const momentosPorLibro: Record<string, MomentoId[]> = {
   'de-cero-a-uno': ['emprender', 'trabajo'],
   'el-millonario-de-la-puerta-de-al-lado': ['plata', 'habitos'],
   'el-hombre-mas-rico-de-babilonia': ['plata', 'habitos', 'invertir'],
+  'las-48-leyes-del-poder': ['trabajo', 'emprender', 'vinculos'],
 
   // Romance
   'el-dia-que-dejo-de-nevar-en-alaska': ['leer', 'dificil'],

@@ -278,6 +278,16 @@ const stock: StockEntry[] = [
     sinopsis:
       'Parábolas de la antigua Babilonia con lecciones simples para ahorrar, invertir y hacer crecer el dinero.',
   },
+  {
+    id: 'las-48-leyes-del-poder',
+    title: 'Las 48 leyes del poder',
+    author: 'Robert Greene',
+    category: 'finanzas',
+    precioTransferencia: 20000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Con ejemplos de tres mil años de historia, Greene reúne las reglas con las que se gana, se usa y se pierde el poder. Un clásico de la estrategia.',
+  },
 
   // Romance
   {

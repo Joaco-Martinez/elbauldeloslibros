@@ -114,6 +114,12 @@ export const razones: Record<string, [Razon, Razon, Razon, Razon]> = {
     { titulo: 'Se lee en una tarde', texto: 'Breve, ameno y perfecto para empezar a ordenar tus finanzas.' },
     { titulo: 'Un clásico desde 1926', texto: 'Generaciones lo leyeron y sus consejos siguen vigentes.' },
   ],
+  'las-48-leyes-del-poder': [
+    { titulo: 'Tres mil años de historia', texto: 'Cada ley se explica con anécdotas de reyes, estrategas, artistas y estafadores.' },
+    { titulo: 'Para entender cómo se mueve el poder', texto: 'Te ayuda a leer las dinámicas del trabajo, los negocios y la política.' },
+    { titulo: 'Se lee por partes', texto: 'Cada ley es un capítulo independiente: abrilo donde quieras.' },
+    { titulo: 'Un best seller mundial', texto: 'Uno de los libros de estrategia más leídos y comentados de las últimas décadas.' },
+  ],
 
   // Romance
   'el-dia-que-dejo-de-nevar-en-alaska': [
