@@ -40,6 +40,37 @@ export const razones: Record<string, [Razon, Razon, Razon, Razon]> = {
     { titulo: 'De un neurocientífico argentino', texto: 'Mariano Sigman, investigador reconocido en todo el mundo, te lo cuenta en tu idioma.' },
   ],
 
+  'la-felicidad': [
+    { titulo: 'Una pregunta que nos toca a todos', texto: '¿Qué es ser feliz? Rolón la piensa sin fórmulas mágicas ni promesas fáciles.' },
+    { titulo: 'Desde el psicoanálisis', texto: 'Explica con claridad cómo el deseo y la falta juegan en lo que buscamos.' },
+    { titulo: 'Contado con historias', texto: 'Combina casos, ideas y referencias para que se lea como una charla.' },
+    { titulo: 'Para correr la ilusión', texto: 'Ayuda a cambiar la felicidad perfecta por una más posible y propia.' },
+  ],
+  'el-duelo': [
+    { titulo: 'Para cuando algo se pierde', texto: 'Habla de la muerte, pero también de las rupturas, las mudanzas y los finales.' },
+    { titulo: 'Le pone palabras al dolor', texto: 'Ayuda a entender lo que pasa por dentro cuando una pérdida te atraviesa.' },
+    { titulo: 'Sin apurar los tiempos', texto: 'Propone transitar el duelo en lugar de taparlo o saltearlo.' },
+    { titulo: 'La voz de un autor querido', texto: 'Rolón escribe cercano y claro, como en sus charlas y entrevistas.' },
+  ],
+  'la-soledad': [
+    { titulo: 'Estar solo no siempre es estar mal', texto: 'Distingue la soledad que duele de la que elegimos y nos hace bien.' },
+    { titulo: 'Una visita que todos recibimos', texto: 'Habla de algo que, tarde o temprano, a todos nos toca atravesar.' },
+    { titulo: 'Para conocerte más', texto: 'Invita a mirar qué te pasa cuando te quedás con vos.' },
+    { titulo: 'Claro y profundo a la vez', texto: 'Psicoanálisis contado sin tecnicismos, para cualquier lector.' },
+  ],
+  '50-capsulas-de-amor-propio': [
+    { titulo: 'Se lee de a poquito', texto: 'Cincuenta textos cortos para abrir en cualquier página.' },
+    { titulo: 'Un recordatorio amoroso', texto: 'Para los días en que te cuesta tratarte bien.' },
+    { titulo: 'Ilustrado y delicado', texto: 'Un libro lindo de tener y también de regalar.' },
+    { titulo: 'Para volver a elegirte', texto: 'Propone pequeñas formas de cuidarte y poner tus necesidades primero.' },
+  ],
+  'mi-psicologa-me-dijo': [
+    { titulo: 'Como una sesión en cada página', texto: '110 reflexiones directas, al grano y sin vueltas.' },
+    { titulo: 'Para poner límites', texto: 'Te ayuda a decir que no sin sentir culpa.' },
+    { titulo: 'Con humor y honestidad', texto: 'Un tono cercano, como el de una amiga que te dice la verdad.' },
+    { titulo: 'Para subrayar y compartir', texto: 'Frases que dan ganas de mandarle a alguien.' },
+  ],
+
   // Finanzas y negocios
   'como-ganar-amigos': [
     { titulo: 'Un clásico desde 1936', texto: 'Casi un siglo después, sus consejos siguen funcionando igual de bien.' },
@@ -90,6 +121,31 @@ export const razones: Record<string, [Razon, Razon, Razon, Razon]> = {
     { titulo: 'Un pueblo que se vuelve personaje', texto: 'El frío, la nieve y la calma de Alaska envuelven cada capítulo.' },
     { titulo: 'Personajes con heridas', texto: 'Dos personas que aprenden a sanar juntas, sin apuros.' },
     { titulo: 'Para no soltarlo', texto: 'Ritmo ágil y emoción a flor de piel: ideal para leer de un tirón.' },
+  ],
+
+  'donde-habitan-las-sirenas': [
+    { titulo: 'Romance con olor a mar', texto: 'Una historia de amor con la costa como escenario.' },
+    { titulo: 'La pluma de María Martínez', texto: 'Una de las autoras de romance más leídas en español.' },
+    { titulo: 'Personajes que se sienten reales', texto: 'Dudas, heridas y ganas de animarse a sentir.' },
+    { titulo: 'Para leer de un tirón', texto: 'Ritmo ágil y emoción para engancharte desde el principio.' },
+  ],
+  'cuando-no-queden-mas-estrellas-que-contar': [
+    { titulo: 'Un verano en Italia', texto: 'Paisajes, familia y un viaje que se vuelve inolvidable.' },
+    { titulo: 'Cuando los planes se derrumban', texto: 'Una historia sobre volver a encontrarte después de perder lo que soñabas.' },
+    { titulo: 'Amor que llega sin aviso', texto: 'Un encuentro inesperado que lo cambia todo.' },
+    { titulo: 'María Martínez en su mejor versión', texto: 'Emoción, ternura y escenas para suspirar.' },
+  ],
+  'el-color-de-las-cosas-invisibles': [
+    { titulo: 'Romance luminoso', texto: 'Una historia tierna, con mucha emoción y momentos para suspirar.' },
+    { titulo: 'Sobre lo que no se ve', texto: 'Los vínculos, los miedos y lo que sentimos sin decir.' },
+    { titulo: 'Andrea Longarela', texto: 'Una autora con una voz cálida y cercana que conquista lectoras.' },
+    { titulo: 'Para leer en una tarde larga', texto: 'Capítulos ágiles que se pasan solos.' },
+  ],
+  'alas-de-sangre': [
+    { titulo: 'Dragones y colegio de guerra', texto: 'Una academia donde sobrevivir es tan difícil como aprobar.' },
+    { titulo: 'Una protagonista distinta', texto: 'Violet no es la más fuerte, pero sí la más astuta.' },
+    { titulo: 'Romance y fantasía', texto: 'Tensión, peligro y una historia de amor que no da respiro.' },
+    { titulo: 'El fenómeno del que todos hablan', texto: 'Bestseller del New York Times y el inicio de una saga.' },
   ],
 
   // Filosofía

@@ -162,6 +162,56 @@ const stock: StockEntry[] = [
     sinopsis:
       'Cómo la conversación, con otros y con uno mismo, puede cambiar la forma en que pensamos y sentimos. Neurociencia contada simple.',
   },
+  {
+    id: 'la-felicidad',
+    title: 'La felicidad',
+    author: 'Gabriel Rolón',
+    category: 'desarrollo',
+    precioTransferencia: 18000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Más allá de la ilusión: desde el psicoanálisis, Rolón se pregunta qué es la felicidad, por qué la buscamos tanto y qué lugar tiene en una vida real.',
+  },
+  {
+    id: 'el-duelo',
+    title: 'El duelo',
+    author: 'Gabriel Rolón',
+    category: 'desarrollo',
+    precioTransferencia: 18000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Cuando el dolor se hace carne: un ensayo sobre las pérdidas que nos atraviesan y sobre cómo transitar el dolor para poder seguir.',
+  },
+  {
+    id: 'la-soledad',
+    title: 'La soledad',
+    author: 'Gabriel Rolón',
+    category: 'desarrollo',
+    precioTransferencia: 18000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Una visita inevitable: Rolón piensa la soledad, la que duele y la que elegimos, como una parte de la vida con la que aprender a convivir.',
+  },
+  {
+    id: '50-capsulas-de-amor-propio',
+    title: '50 cápsulas de amor propio',
+    author: 'Sara Espejo',
+    category: 'desarrollo',
+    precioTransferencia: 13000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Múltiples maneras de llegar a ti: cincuenta reflexiones cortas para tratarte con más cariño y volver a elegirte.',
+  },
+  {
+    id: 'mi-psicologa-me-dijo',
+    title: 'Mi psicóloga me dijo',
+    author: 'Yulibeth R. G y Katherine Hoyer',
+    category: 'desarrollo',
+    precioTransferencia: 15000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      '110 sesiones para elegirte sin culpas: frases y reflexiones directas para poner límites, soltar lo que te hace mal y priorizarte.',
+  },
 
   // Finanzas y negocios
   {
@@ -238,6 +288,46 @@ const stock: StockEntry[] = [
     precioTransferencia: 18000,
     sinopsis:
       'Una chica que escapa de su pasado llega a un pueblo perdido de Alaska. Una historia de amor, heridas y segundas oportunidades.',
+  },
+  {
+    id: 'donde-habitan-las-sirenas',
+    title: 'Donde habitan las sirenas',
+    author: 'María Martínez',
+    category: 'romance',
+    precioTransferencia: 18000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Una historia de amor junto al mar, con la pluma cálida de María Martínez: personajes que se encuentran cuando menos lo esperan.',
+  },
+  {
+    id: 'cuando-no-queden-mas-estrellas-que-contar',
+    title: 'Cuando no queden más estrellas que contar',
+    author: 'María Martínez',
+    category: 'romance',
+    precioTransferencia: 18000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Una bailarina ve cómo se derrumban sus planes y viaja a Italia, donde un verano y un encuentro inesperado lo cambian todo.',
+  },
+  {
+    id: 'el-color-de-las-cosas-invisibles',
+    title: 'El color de las cosas invisibles',
+    author: 'Andrea Longarela',
+    category: 'romance',
+    precioTransferencia: 18000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Una novela romántica y luminosa sobre lo que no se ve pero se siente: los vínculos, las heridas y las ganas de volver a empezar.',
+  },
+  {
+    id: 'alas-de-sangre',
+    title: 'Alas de sangre',
+    author: 'Rebecca Yarros',
+    category: 'romance',
+    precioTransferencia: 18000,
+    formato: 'Tapa blanda',
+    sinopsis:
+      'Violet Sorrengail es obligada a entrar en el colegio de guerra donde se forman los jinetes de dragones. Romance y fantasía que no se suelta.',
   },
 
   // Filosofía
