@@ -74,6 +74,29 @@ export const CANJES: CanjeOpcion[] = [
 
 export const getCanje = (id: unknown) => CANJES.find((c) => c.id === id);
 
+/** Qué regalos alcanzan con este saldo y cuál es el próximo (el más barato que todavía no alcanza). */
+export function estadoBaul(disponible: number) {
+  const porCosto = [...CANJES].sort((a, b) => a.costo - b.costo);
+  const alcanzan = porCosto.filter((c) => disponible >= c.costo);
+  const proximo = porCosto.find((c) => disponible < c.costo);
+  return { alcanzan, proximo: proximo ? { canje: proximo, falta: proximo.costo - disponible } : null };
+}
+
+/**
+ * Avisos automáticos por mail a quien tiene regalos sin canjear (los manda el cron diario).
+ * A cada cliente le llega cada aviso una sola vez; si se juntan, solo el más reciente.
+ */
+export const AVISOS = [
+  { id: 'fin-promo', desde: Date.parse('2027-01-07T09:00:00-03:00') },
+  { id: 'falta-un-mes', desde: Date.parse('2027-03-01T09:00:00-03:00') },
+  { id: 'ultima-semana', desde: Date.parse('2027-03-24T09:00:00-03:00') },
+] as const;
+export type AvisoId = (typeof AVISOS)[number]['id'];
+
+/** El aviso que corresponde hoy (el último cuya fecha ya llegó), o null. */
+export const avisoVigente = (now = Date.now()) =>
+  now > CANJE_FIN ? null : ([...AVISOS].reverse().find((a) => now >= a.desde) ?? null);
+
 /**
  * Cuánto descuenta un canje en un pedido concreto (0 = no aplica).
  * `books`: precio unitario de cada ejemplar del pedido; `shipping`: costo del envío.

@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from 'nodemailer';
-import { abandonedCartEmail, customerStatusEmail, reviewRequestEmail, shopNewOrderEmail, type BaulMail } from '@/lib/emails';
+import { abandonedCartEmail, customerStatusEmail, regalosRecordatorioEmail, reviewRequestEmail, shopNewOrderEmail, type BaulMail } from '@/lib/emails';
+import type { AvisoId } from '@/lib/navidad';
 import { baulDe, codigoDe, sumaRegalos } from '@/lib/regalos';
 import type { Order } from '@/lib/orderTypes';
 import { WHATSAPP_DISPLAY } from '@/lib/site';
@@ -211,6 +212,28 @@ export async function sendAbandonedCartEmail(
     return 'sent';
   } catch (err) {
     console.error('[carritos] No se pudo mandar el mail del carrito', err);
+    return 'failed';
+  }
+}
+
+/** Recordatorio de regalos sin canjear (lo usa el cron diario, ver enviarAvisosRegalos). */
+export async function sendRegalosRecordatorio(
+  to: string,
+  aviso: AvisoId,
+  datos: { nombre: string; codigo: string; disponible: number },
+  origin: string,
+): Promise<MailResult> {
+  const cfg = config();
+  const mail = regalosRecordatorioEmail(aviso, datos, origin);
+  if (!cfg) {
+    console.warn(`[regalos] Mail sin configurar (${to}) · ${mail.subject}\n${mail.text}`);
+    return 'skipped';
+  }
+  try {
+    await sendEmail(cfg, { to, subject: mail.subject, text: mail.text, html: mail.html, replyTo: cfg.shop });
+    return 'sent';
+  } catch (err) {
+    console.error('[regalos] No se pudo mandar el recordatorio', to, err);
     return 'failed';
   }
 }

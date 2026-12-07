@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { canjeAbierto, CODIGO_RE, normalizarCodigo } from '@/lib/navidad';
+import { avisoVigente, canjeAbierto, CODIGO_RE, normalizarCodigo, type AvisoId } from '@/lib/navidad';
 import { orderStore } from '@/lib/orderStore';
 import type { Order, OrderStatus } from '@/lib/orderTypes';
 import { upstashConfig, upstashPipeline } from '@/lib/upstash';
@@ -36,6 +36,9 @@ interface CodeStore {
   emailOf(code: string): Promise<string | null>;
   /** Guarda el código si el email todavía no tenía uno. Devuelve el que quedó. */
   claim(email: string, code: string): Promise<string>;
+  /** Último aviso de vencimiento que se le mandó a este email. */
+  avisoOf(email: string): Promise<string | null>;
+  setAviso(email: string, aviso: string): Promise<void>;
 }
 
 function upstashCodes(cfg: { url: string; token: string }): CodeStore {
@@ -57,18 +60,29 @@ function upstashCodes(cfg: { url: string; token: string }): CodeStore {
       await upstashPipeline(cfg, [['HDEL', 'regalos:email', code]]);
       return (await this.codeOf(email))!;
     },
+    async avisoOf(email) {
+      const [r] = await upstashPipeline(cfg, [['HGET', 'regalos:aviso', email]]);
+      return typeof r === 'string' ? r : null;
+    },
+    async setAviso(email, aviso) {
+      await upstashPipeline(cfg, [['HSET', 'regalos:aviso', email, aviso]]);
+    },
   };
 }
 
 function fileCodes(file: string): CodeStore {
   let queue: Promise<unknown> = Promise.resolve();
-  type Data = { codigo: Record<string, string>; email: Record<string, string> };
+  type Data = { codigo: Record<string, string>; email: Record<string, string>; aviso?: Record<string, string> };
   async function read(): Promise<Data> {
     try {
       return JSON.parse(await fs.readFile(file, 'utf8')) as Data;
     } catch {
       return { codigo: {}, email: {} };
     }
+  }
+  async function write(data: Data) {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, JSON.stringify(data, null, 2), 'utf8');
   }
   return {
     async codeOf(email) {
@@ -84,9 +98,20 @@ function fileCodes(file: string): CodeStore {
         if (data.email[code]) throw new Error('codigo-repetido');
         data.codigo[email] = code;
         data.email[code] = email;
-        await fs.mkdir(path.dirname(file), { recursive: true });
-        await fs.writeFile(file, JSON.stringify(data, null, 2), 'utf8');
+        await write(data);
         return code;
+      });
+      queue = run.catch(() => undefined);
+      return run;
+    },
+    async avisoOf(email) {
+      return (await read()).aviso?.[email] ?? null;
+    },
+    setAviso(email, aviso) {
+      const run = queue.then(async () => {
+        const data = await read();
+        data.aviso = { ...data.aviso, [email]: aviso };
+        await write(data);
       });
       queue = run.catch(() => undefined);
       return run;
@@ -128,6 +153,60 @@ export interface Baul {
   canjeado: number;
   /** Lo que se puede canjear hoy (0 si ya venció el plazo de canje). */
   disponible: number;
+}
+
+/** Todos los baúles con regalos acreditados (email → saldo y nombre), calculados en una sola pasada. */
+export async function baulesConSaldo(): Promise<{ email: string; nombre: string; baul: Baul }[]> {
+  const orders = await orderStore.list(5000);
+  const map = new Map<string, { nombre: string; sumado: number; pendiente: number; canjeado: number }>();
+  const get = (email: string) => {
+    let b = map.get(email);
+    if (!b) map.set(email, (b = { nombre: '', sumado: 0, pendiente: 0, canjeado: 0 }));
+    return b;
+  };
+  for (const o of orders) {
+    if (o.regalo) {
+      const b = get(normEmail(o.customer.email));
+      if (!b.nombre) b.nombre = o.customer.nombre;
+      if (PAGADO.includes(o.status)) b.sumado += o.regalo;
+      else if (o.status === 'recibido') b.pendiente += o.regalo;
+    }
+    if (o.canje && o.status !== 'cancelado') get(o.canje.email).canjeado += o.canje.costo;
+  }
+  const abierto = canjeAbierto();
+  return [...map.entries()]
+    .filter(([, b]) => b.sumado > 0)
+    .map(([email, b]) => ({
+      email,
+      nombre: b.nombre,
+      baul: { sumado: b.sumado, pendiente: b.pendiente, canjeado: b.canjeado, disponible: abierto ? Math.max(0, b.sumado - b.canjeado) : 0 },
+    }));
+}
+
+/**
+ * Cron diario: manda el aviso de vencimiento que toque (ver AVISOS en lib/navidad.ts) a quien tenga regalos
+ * sin canjear. Cada aviso llega una sola vez por cliente. Tope por corrida para no pasar el límite diario de Gmail:
+ * los que quedan salen al día siguiente.
+ */
+export async function enviarAvisosRegalos(
+  send: (to: string, aviso: AvisoId, datos: { nombre: string; codigo: string; disponible: number }) => Promise<'sent' | 'skipped' | 'failed'>,
+  tope = 150,
+): Promise<number> {
+  const aviso = avisoVigente();
+  if (!aviso) return 0;
+  let enviados = 0;
+  for (const { email, nombre, baul } of await baulesConSaldo()) {
+    if (enviados >= tope) break;
+    if (baul.disponible <= 0) continue;
+    if ((await codes.avisoOf(email)) === aviso.id) continue;
+    const r = await send(email, aviso.id, { nombre, codigo: await codigoDe(email), disponible: baul.disponible });
+    // Sin mail configurado ('skipped') no se marca: así sale cuando se configure.
+    if (r === 'sent') {
+      await codes.setAviso(email, aviso.id);
+      enviados++;
+    }
+  }
+  return enviados;
 }
 
 /** Saldo del baúl de un email, calculado desde los pedidos. `excluir`: un pedido que no se cuenta (el que se está armando). */

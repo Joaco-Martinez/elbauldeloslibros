@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { isAdmin } from '@/lib/adminAuth';
 import { expireUnpaidOrders } from '@/lib/expireOrders';
+import { sendRegalosRecordatorio } from '@/lib/notify';
 import { getOrigin } from '@/lib/origin';
+import { enviarAvisosRegalos } from '@/lib/regalos';
 import { sendDueReviewRequests } from '@/lib/reviewRequests';
 import { safeEqual } from '@/lib/tokenCompare';
 
@@ -23,7 +25,12 @@ async function handle(request: Request) {
     console.error('[opiniones] No se pudieron mandar los pedidos de opinión', err);
     return 0;
   });
-  return NextResponse.json({ ok: true, expired, reviewRequests });
+  // Navidad: avisos de regalos por vencer (solo en las fechas de AVISOS, una vez por cliente).
+  const avisosRegalos = await enviarAvisosRegalos((to, aviso, datos) => sendRegalosRecordatorio(to, aviso, datos, origin)).catch((err) => {
+    console.error('[regalos] No se pudieron mandar los avisos', err);
+    return 0;
+  });
+  return NextResponse.json({ ok: true, expired, reviewRequests, avisosRegalos });
 }
 
 export const GET = handle;

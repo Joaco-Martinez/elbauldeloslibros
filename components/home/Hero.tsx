@@ -1,4 +1,4 @@
-﻿import Link from 'next/link';
+import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { getBook, type Book } from '@/data/books';
 import { formatPrice } from '@/lib/formatPrice';
@@ -10,6 +10,7 @@ import { Sticker } from '@/components/ui/Sticker';
 import { WaveDivider } from '@/components/ui/WaveDivider';
 import { Guirnalda } from '@/components/navidad/Guirnalda';
 import { CartelNavidad } from '@/components/navidad/CartelNavidad';
+import { ArbolLibros } from '@/components/navidad/ArbolLibros';
 import { isNavidad } from '@/lib/navidad';
 
 // Espacios "duros" ( ) alrededor de los puntos: el último espacio del círculo no se pierde
@@ -140,7 +141,7 @@ export function Hero() {
             </ul>
           </div>
           <div className="flex justify-center md:col-span-6 md:justify-end">
-            <HeroCircle />
+            {navidad ? <ArbolLibros /> : <HeroCircle />}
           </div>
         </div>
       </section>
