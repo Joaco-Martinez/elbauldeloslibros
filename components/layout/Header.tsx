@@ -7,6 +7,7 @@ import { BRAND, NAV_LINKS, externalProps, isActive } from '@/lib/nav';
 import { useCart } from '@/components/cart/CartProvider';
 import { MobileMenu } from './MobileMenu';
 import { SearchDialog } from './SearchDialog';
+import { SantaHat } from '@/components/navidad/SantaHat';
 
 export type HeaderTheme = {
   bg: string;
@@ -21,7 +22,8 @@ const THEMES: Record<'rust' | 'mustard', HeaderTheme> = {
   mustard: { bg: 'bg-mustard', wordmark: 'text-forest', nav: 'text-forest', ring: 'var(--color-forest)' },
 };
 
-export function Header() {
+/** `navidad`: durante la promo (lib/navidad.ts) el logo lleva gorrito. Lo decide el servidor (layout). */
+export function Header({ navidad = false }: { navidad?: boolean }) {
   const pathname = usePathname();
   const theme = THEMES[pathname?.startsWith('/nosotros') ? 'mustard' : 'rust'];
   const [open, setOpen] = useState(false);
@@ -44,8 +46,9 @@ export function Header() {
       <div className="container-site flex h-[60px] items-center justify-between gap-4 md:h-[72px]">
         <Link
           href="/"
-          className={`focus-ring rounded-md font-script text-[19px] leading-none md:text-[24px] ${theme.wordmark}`}
+          className={`focus-ring relative shrink-0 whitespace-nowrap rounded-md font-script text-[19px] leading-none md:text-[24px] ${theme.wordmark}`}
         >
+          {navidad && <SantaHat className="absolute -left-[7px] -top-[17px] w-[30px] -rotate-[18deg] md:-left-[9px] md:-top-[21px] md:w-[38px]" />}
           {BRAND}
         </Link>
 

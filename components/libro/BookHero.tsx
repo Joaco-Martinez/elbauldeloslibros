@@ -13,6 +13,7 @@ import { Book3D } from '@/components/ui/Book3D';
 import { bookRatio } from '@/lib/bookImage';
 import { getMomentos } from '@/data/momentos';
 import { computeTotals } from '@/lib/pricing';
+import { isNavidad, regaloDe } from '@/lib/navidad';
 import { TrackViewItem } from '@/components/analytics/TrackViewItem';
 import { BuyBar } from './BuyBar';
 import { FormatSeal } from './FormatSeal';
@@ -43,6 +44,9 @@ export function BookHero({ book, category, next = 'orange', units = null, rating
   const ratio = bookRatio(book);
   const momentos = getMomentos(book.id);
   const transferPrice = computeTotals([{ id: book.id, qty: 1 }], 'transferencia').total;
+  // Navidad: un solo precio; el 10% de transferencia se regala para la próxima compra.
+  const navidad = isNavidad();
+  const regalo = regaloDe(book);
   return (
     <>
       <section aria-labelledby="libro-title" className="bg-brick text-cream">
@@ -151,7 +155,9 @@ export function BookHero({ book, category, next = 'orange', units = null, rating
                             style={{ '--ring': 'var(--color-cream)' } as CSSProperties}
                           >
                             <span className="text-[14px] font-bold">{e.formato ?? 'Otra edición'}</span>
-                            <span className="text-[12px] font-medium">{formatPrice(e.precioTransferencia)} transf.</span>
+                            <span className="text-[12px] font-medium">
+                              {navidad ? formatPrice(e.price) : `${formatPrice(e.precioTransferencia)} transf.`}
+                            </span>
                           </Link>
                         </li>
                       );
@@ -160,17 +166,40 @@ export function BookHero({ book, category, next = 'orange', units = null, rating
                 </nav>
               )}
               {/* El precio grande es siempre el de transferencia (igual que en las tarjetas); el de Mercado Pago va abajo, más chico. */}
-              <div className="relative mt-6 inline-flex -rotate-1 items-center gap-4 rounded-[18px] bg-forest py-3 pl-5 pr-4 text-cream md:gap-5 md:py-3.5 md:pl-6 md:pr-5">
-                <div>
-                  <p className="display text-[clamp(2.2rem,3.8vw,3.2rem)] text-mustard">{formatPrice(transferPrice)}</p>
-                  <p className="mt-1 text-[13px] font-bold md:text-[14px]">con transferencia</p>
-                </div>
-                <Attention className="rounded-full bg-mustard px-3 py-1.5 text-[13px] font-bold uppercase leading-none text-forest md:text-[14px]">
-                  10% off
-                </Attention>
-                <Sticker variant="flower" size={24} rotate={12} className="-right-2 -top-2.5" delay={1.1} />
-              </div>
-              <p className="mt-3 text-[15px] font-bold md:text-[16px]">{formatPrice(book.price)} con Mercado Pago</p>
+              {navidad ? (
+                <>
+                  <div className="relative mt-6 inline-flex -rotate-1 items-center gap-4 rounded-[18px] bg-forest py-3 pl-5 pr-4 text-cream md:gap-5 md:py-3.5 md:pl-6 md:pr-5">
+                    <div>
+                      <p className="display text-[clamp(2.2rem,3.8vw,3.2rem)] text-mustard">{formatPrice(book.price)}</p>
+                      <p className="mt-1 text-[13px] font-bold md:text-[14px]">precio único</p>
+                    </div>
+                    <Attention className="rounded-full bg-mustard px-3 py-1.5 text-[13px] font-bold leading-none text-forest md:text-[14px]">
+                      +{formatPrice(regalo)} de regalo
+                    </Attention>
+                    <Sticker variant="gift" size={30} rotate={12} className="-right-3 -top-3.5" delay={1.1} />
+                  </div>
+                  <p className="mt-3 max-w-[44ch] text-[15px] font-bold md:text-[16px]">
+                    Pagando con transferencia te regalamos {formatPrice(regalo)} para tu próxima compra.{' '}
+                    <Link href="/regalos" className="focus-ring rounded-sm underline underline-offset-2">
+                      Cómo funciona
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="relative mt-6 inline-flex -rotate-1 items-center gap-4 rounded-[18px] bg-forest py-3 pl-5 pr-4 text-cream md:gap-5 md:py-3.5 md:pl-6 md:pr-5">
+                    <div>
+                      <p className="display text-[clamp(2.2rem,3.8vw,3.2rem)] text-mustard">{formatPrice(transferPrice)}</p>
+                      <p className="mt-1 text-[13px] font-bold md:text-[14px]">con transferencia</p>
+                    </div>
+                    <Attention className="rounded-full bg-mustard px-3 py-1.5 text-[13px] font-bold uppercase leading-none text-forest md:text-[14px]">
+                      10% off
+                    </Attention>
+                    <Sticker variant="flower" size={24} rotate={12} className="-right-2 -top-2.5" delay={1.1} />
+                  </div>
+                  <p className="mt-3 text-[15px] font-bold md:text-[16px]">{formatPrice(book.price)} con Mercado Pago</p>
+                </>
+              )}
               <p className="lede mt-5 !max-w-[44ch]">{book.sinopsis}</p>
               {momentos.length > 0 && (
                 <div className="mt-6">
@@ -227,6 +256,7 @@ export function BookHero({ book, category, next = 'orange', units = null, rating
         title={fullTitle(book)}
         price={formatPrice(book.price)}
         transferPrice={formatPrice(transferPrice)}
+        regalo={navidad ? formatPrice(regalo) : undefined}
         watchId="comprar"
       />
       <WaveDivider top="brick" band="mustard" bottom={next} variant={2} />

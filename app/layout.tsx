@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, DM_Sans, Pacifico } from 'next/font/google';
 import { Header } from '@/components/layout/Header';
+import { isNavidad } from '@/lib/navidad';
 import { Footer } from '@/components/layout/Footer';
 import { WhatsAppButton } from '@/components/layout/WhatsAppButton';
 import { SvgDefs } from '@/components/ui/SvgDefs';
@@ -81,7 +82,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Saltar al contenido
         </a>
         <CartProvider images={bookImages} customCatalog={customCatalog} stock={stock}>
-          <Header />
+          <Header navidad={isNavidad()} />
           <main id="contenido">{children}</main>
           <Footer />
           <CartDrawer />

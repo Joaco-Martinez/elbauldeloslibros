@@ -643,6 +643,67 @@
 }
 
 /* =========================================================
+   Navidad (lib/navidad.ts): lamparitas de la guirnalda
+   ========================================================= */
+/* Contador estilo reloj de paletas */
+.flip-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-ink);
+  color: var(--color-cream);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.3);
+}
+.flip-card::after {
+  /* La "bisagra" de la paleta: una línea en el medio */
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 2px;
+  background: rgb(0 0 0 / 0.45);
+}
+.flip-card::before {
+  /* La mitad de arriba apenas más clara */
+  content: '';
+  position: absolute;
+  inset: 0 0 50% 0;
+  background: rgb(255 255 255 / 0.06);
+}
+.flip-colon {
+  color: currentColor;
+}
+
+/* Cartel colgante: se hamaca despacito desde los hilos */
+.cartel-hamaca {
+  transform-origin: 50% -40px;
+  animation: cartel-hamaca 5s ease-in-out infinite;
+}
+@keyframes cartel-hamaca {
+  0%,
+  100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+
+.guirnalda-bulb {
+  animation: guirnalda-titila 3.2s ease-in-out infinite;
+}
+@keyframes guirnalda-titila {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* =========================================================
    Movimiento reducido
    ========================================================= */
 @media (prefers-reduced-motion: reduce) {
@@ -654,7 +715,9 @@
   .sticker--float,
   .book3d__body--idle,
   .cta-nudge,
-  .attn--on {
+  .attn--on,
+  .guirnalda-bulb,
+  .cartel-hamaca {
     animation: none;
   }
   .buy-bar {

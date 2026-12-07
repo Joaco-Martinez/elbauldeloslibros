@@ -1,5 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
-import { abandonedCartEmail, customerStatusEmail, reviewRequestEmail, shopNewOrderEmail } from '@/lib/emails';
+import { abandonedCartEmail, customerStatusEmail, regalosRecordatorioEmail, reviewRequestEmail, shopNewOrderEmail, type BaulMail } from '@/lib/emails';
+import type { AvisoId } from '@/lib/navidad';
+import { baulDe, codigoDe, sumaRegalos } from '@/lib/regalos';
 import type { Order } from '@/lib/orderTypes';
 import { WHATSAPP_DISPLAY } from '@/lib/site';
 import type { Withdrawal } from '@/lib/withdrawals';
@@ -48,7 +50,16 @@ export type MailResult = 'sent' | 'skipped' | 'failed';
 /** Mail al cliente con la novedad del pedido y la línea de tiempo. */
 export async function sendStatusEmail(order: Order, origin: string, note?: string): Promise<MailResult> {
   const cfg = config();
-  const mail = customerStatusEmail(order, origin, note);
+  // Navidad: en el mail del pago confirmado van el código del baúl y el saldo para canjear.
+  let baul: BaulMail | undefined;
+  if (order.status === 'pago_confirmado' && sumaRegalos(order)) {
+    try {
+      baul = { codigo: await codigoDe(order.customer.email), disponible: (await baulDe(order.customer.email)).disponible };
+    } catch (err) {
+      console.error('[regalos] No se pudo armar el baúl para el mail', order.id, err);
+    }
+  }
+  const mail = customerStatusEmail(order, origin, note, baul);
   if (!cfg) {
     console.warn(`[pedidos] Mail al cliente sin configurar (${order.customer.email}) · ${mail.subject}\n${mail.text}`);
     return 'skipped';
@@ -201,6 +212,28 @@ export async function sendAbandonedCartEmail(
     return 'sent';
   } catch (err) {
     console.error('[carritos] No se pudo mandar el mail del carrito', err);
+    return 'failed';
+  }
+}
+
+/** Recordatorio de regalos sin canjear (lo usa el cron diario, ver enviarAvisosRegalos). */
+export async function sendRegalosRecordatorio(
+  to: string,
+  aviso: AvisoId,
+  datos: { nombre: string; codigo: string; disponible: number },
+  origin: string,
+): Promise<MailResult> {
+  const cfg = config();
+  const mail = regalosRecordatorioEmail(aviso, datos, origin);
+  if (!cfg) {
+    console.warn(`[regalos] Mail sin configurar (${to}) · ${mail.subject}\n${mail.text}`);
+    return 'skipped';
+  }
+  try {
+    await sendEmail(cfg, { to, subject: mail.subject, text: mail.text, html: mail.html, replyTo: cfg.shop });
+    return 'sent';
+  } catch (err) {
+    console.error('[regalos] No se pudo mandar el recordatorio', to, err);
     return 'failed';
   }
 }
