@@ -14,9 +14,6 @@ export const metadata: Metadata = {
   ...pageSeo('/catalogo'),
 };
 
-/** Tarjetas por género en el catálogo completo; el resto, en la página del género ("Ver los N →"). */
-const PER_SECTION = 4;
-
 export default async function CatalogoPage() {
   // Solo libros y géneros con stock; cada sección con el color de su género, unidas por ondas.
   const available = await getAvailableBooks();
@@ -34,9 +31,10 @@ export default async function CatalogoPage() {
         const next = sections[i + 1]?.category.tone ?? 'forest';
         return (
           <Fragment key={category.id}>
-            {/* Sin "¡Quedan X!" en el catálogo completo: con casi todo en 1 ejemplar, aparecería en todas las tarjetas
+            {/* Se muestran todos los libros de cada género (antes solo 4 y el resto quedaba escondido en "Ver los N →").
+                Sin "¡Quedan X!" en el catálogo completo: con casi todo en 1 ejemplar, aparecería en todas las tarjetas
                 y deja de llamar la atención. Se muestra en el Inicio, en "Seguí leyendo" y en la página de cada libro. */}
-            <CategorySection category={category} books={books} limit={PER_SECTION} />
+            <CategorySection category={category} books={books} />
             <WaveDivider top={category.tone} bottom={next} variant={(i % 3) as 0 | 1 | 2} flip={i % 2 === 1} />
           </Fragment>
         );
