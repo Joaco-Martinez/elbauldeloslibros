@@ -7,6 +7,7 @@ import { useCart } from '@/components/cart/CartProvider';
 import { books, getCategory, normalizeTitle, oneCardPerTitle } from '@/data/books';
 import { getMomentos } from '@/data/momentos';
 import { formatPrice } from '@/lib/formatPrice';
+import { isNavidad } from '@/lib/navidad';
 import { useDialog } from '@/lib/useDialog';
 
 const MAX_RESULTS = 8;
@@ -111,7 +112,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
                       </span>
                       <span className="shrink-0 text-right text-[13px] font-bold text-brick">
                         {multi && <span className="block text-[10px] text-ink">desde</span>}
-                        {formatPrice(b.precioTransferencia)}
+                        {formatPrice(isNavidad() ? b.price : b.precioTransferencia)}
                       </span>
                     </Link>
                   </li>

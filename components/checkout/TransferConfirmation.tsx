@@ -12,6 +12,10 @@ export interface TransferResult {
   token: string;
   total: number;
   discount: number;
+  /** Navidad: regalos que suma este pedido (cuando se confirme el pago). */
+  regalo?: number;
+  /** Navidad: descuento por canje de regalos. */
+  canjeDescuento?: number;
   email: string;
   /** Si el mail con los datos le llegó al cliente. */
   emailSent: boolean;
@@ -28,11 +32,20 @@ export function TransferConfirmation({ result }: { result: TransferResult }) {
         Para confirmarlo, hacé dos cosas. {result.emailSent && <>También te mandamos todo a <strong>{result.email}</strong>.</>}
       </p>
 
+      {(result.regalo ?? 0) > 0 && (
+        <p className="mt-6 rounded-card bg-forest px-5 py-4 text-[14px] font-bold text-cream">
+          🎁 Con esta compra sumás <span className="text-mustard">{formatPrice(result.regalo!)}</span> de regalo. Cuando confirmemos
+          tu pago te mandamos por mail tu código para canjearlos.
+        </p>
+      )}
       <ol className="mt-8 space-y-6">
         <li className="rounded-card bg-beige p-5 md:p-6">
           <p className="text-[15px] font-bold">
             1. Transferí {formatPrice(result.total)}
             {result.discount > 0 && <span className="font-medium"> (ya con 10% off: ahorrás {formatPrice(result.discount)})</span>}
+            {(result.canjeDescuento ?? 0) > 0 && (
+              <span className="font-medium"> (ya con tu regalo: −{formatPrice(result.canjeDescuento!)})</span>
+            )}
           </p>
           {complete ? (
             <dl className="mt-2">

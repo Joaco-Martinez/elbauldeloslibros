@@ -12,6 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: '/', priority: 1, changeFrequency: 'daily' },
     { path: '/catalogo', priority: 0.9, changeFrequency: 'daily' },
     { path: '/nosotros', priority: 0.5, changeFrequency: 'monthly' },
+    { path: '/regalos', priority: 0.6, changeFrequency: 'weekly' },
     { path: '/cambios-y-devoluciones', priority: 0.3, changeFrequency: 'yearly' },
     { path: '/arrepentimiento', priority: 0.2, changeFrequency: 'yearly' },
     { path: '/terminos', priority: 0.2, changeFrequency: 'yearly' },

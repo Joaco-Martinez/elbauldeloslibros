@@ -6,7 +6,9 @@ import { maybeExpireUnpaidOrders } from '@/lib/expireOrders';
 import { createCheckout } from '@/lib/mercadopago';
 import { notifyNewOrder } from '@/lib/notify';
 import { orderStore } from '@/lib/orderStore';
+import { canjeAbierto, getCanje } from '@/lib/navidad';
 import { createOrder, parseOrderRequest } from '@/lib/orders';
+import { baulDe, emailDeCodigo } from '@/lib/regalos';
 import { releaseStock, reserveStock } from '@/lib/stock';
 
 export async function POST(request: Request) {
@@ -21,10 +23,33 @@ export async function POST(request: Request) {
   const parsed = parseOrderRequest(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  const { items, customer, method, delivery } = parsed.data;
-  const order = createOrder(items, customer, method, delivery);
-  if (order.lines.length === 0 || order.total <= 0) {
+  const { items, customer, method, delivery, canje } = parsed.data;
+
+  // Canje de regalos: el código tiene que existir y el baúl tener saldo (se cuenta en el servidor, nunca en el navegador).
+  let canjeValidado: { id: NonNullable<typeof canje>['id']; email: string } | null = null;
+  if (canje) {
+    if (!canjeAbierto()) return NextResponse.json({ error: 'El plazo para canjear regalos ya terminó.' }, { status: 400 });
+    const owner = await emailDeCodigo(canje.codigo);
+    if (!owner) return NextResponse.json({ error: 'No encontramos ese código de regalos. Revisalo.' }, { status: 400 });
+    const baul = await baulDe(owner);
+    if (baul.disponible < getCanje(canje.id)!.costo) {
+      return NextResponse.json({ error: 'No te alcanzan los regalos para ese canje.' }, { status: 400 });
+    }
+    canjeValidado = { id: canje.id, email: owner };
+  }
+
+  const order = createOrder(items, customer, method, delivery, canjeValidado);
+  if (order.lines.length === 0) {
     return NextResponse.json({ error: 'El carrito está vacío.' }, { status: 400 });
+  }
+  if (canje && !order.canje) {
+    return NextResponse.json({ error: 'Ese canje no aplica a este pedido (por ejemplo, envío gratis sin envío).' }, { status: 400 });
+  }
+  if (order.total <= 0) {
+    return NextResponse.json(
+      { error: 'Con el canje el pedido queda en $ 0: sumá otro libro o escribinos por WhatsApp y lo armamos.' },
+      { status: 400 },
+    );
   }
 
   // Descontar stock antes de seguir: si no alcanza, no hay pedido.
@@ -74,6 +99,8 @@ export async function POST(request: Request) {
     subtotal: order.subtotal,
     discount: order.discount,
     total: order.total,
+    regalo: order.regalo ?? 0,
+    canjeDescuento: order.canje?.descuento ?? 0,
     emailSent: mail.customer === 'sent',
     ...(redirectUrl ? { redirectUrl } : {}),
   });

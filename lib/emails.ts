@@ -4,6 +4,7 @@ import { FLOW, etaInfo, formatDateTime, statusHeadline, stepDetail, stepIndex, s
 import type { Order } from '@/lib/orderTypes';
 import { opinionUrl, receiptWhatsappUrl, restoreCartUrl, trackingUrl } from '@/lib/receipt';
 import { WHATSAPP_DISPLAY, transferInfoComplete, transferRows } from '@/lib/site';
+import { CANJE_FIN_TEXTO } from '@/lib/navidad';
 
 // Paleta de marca (los mails no leen variables CSS).
 const C = {
@@ -69,13 +70,17 @@ function summaryHtml(order: Order) {
   const discount = order.discount
     ? `<tr><td style="padding:4px 0;font-family:${FONT};font-size:14px;color:${C.ink}">Descuento transferencia</td><td align="right" style="padding:4px 0;font-family:${FONT};font-size:14px;font-weight:700;color:${C.ink}">−${formatPrice(order.discount)}</td></tr>`
     : '';
+  const canje = order.canje
+    ? `<tr><td style="padding:4px 0;font-family:${FONT};font-size:14px;color:${C.ink}">Regalo canjeado: ${esc(order.canje.titulo)}</td><td align="right" style="padding:4px 0;font-family:${FONT};font-size:14px;font-weight:700;color:${C.ink}">−${formatPrice(order.canje.descuento)}</td></tr>`
+    : '';
   const c = order.customer;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
     ${rows}
     <tr><td colspan="2" style="border-top:2px solid ${C.beige};padding-top:6px"></td></tr>
-    ${discount}
+    ${discount}${canje}
     <tr><td style="padding:4px 0;font-family:${FONT};font-size:14px;color:${C.ink}">${esc(shippingRowLabel(order))}</td><td align="right" style="padding:4px 0;font-family:${FONT};font-size:14px;font-weight:700;color:${C.ink}">${esc(shippingRowValue(order))}</td></tr>
     <tr><td style="padding:8px 0;font-family:${FONT};font-size:16px;font-weight:700;color:${C.ink}">Total</td><td align="right" style="padding:8px 0;font-family:${FONT};font-size:20px;font-weight:800;color:${C.forest}">${formatPrice(order.total)}</td></tr>
+    ${order.regalo ? `<tr><td style="padding:4px 0;font-family:${FONT};font-size:14px;font-weight:700;color:${C.brick}">Tu regalo de Navidad (para canjear)</td><td align="right" style="padding:4px 0;font-family:${FONT};font-size:14px;font-weight:700;color:${C.brick}">+${formatPrice(order.regalo)}</td></tr>` : ''}
   </table>
   <p style="margin:14px 0 0;font-family:${FONT};font-size:13px;color:${C.ink};line-height:1.5">
     ${
@@ -112,8 +117,38 @@ function transferBoxHtml(order: Order, track: string) {
   </div>`;
 }
 
+/** Datos del baúl para el mail en que se acreditan los regalos. */
+export interface BaulMail {
+  codigo: string;
+  disponible: number;
+}
+
+/** Recuadro de regalos: pendiente (todavía sin pago) o acreditado (con el código y el saldo). */
+function regaloHtml(order: Order, origin: string, baul?: BaulMail) {
+  if (!order.regalo || order.status === 'cancelado') return '';
+  const box = (inner: string) =>
+    `<div style="margin-top:20px;background:${C.forest};border-radius:16px;padding:18px 20px;font-family:${FONT};color:${C.cream}">${inner}</div>`;
+  if (!baul) {
+    return box(`<div style="font-size:15px;font-weight:700">Con esta compra sumás ${formatPrice(order.regalo)} en regalos</div>
+      <div style="margin-top:6px;font-size:13px;line-height:1.5">Se acreditan en tu baúl cuando confirmemos el pago. Te mandamos tu código para canjearlos.</div>`);
+  }
+  return box(`<div style="font-size:15px;font-weight:700">¡Sumaste ${formatPrice(order.regalo)} en regalos!</div>
+    <div style="margin-top:10px;font-size:13px">Tu código de regalos</div>
+    <div style="margin-top:4px;display:inline-block;background:${C.cream};color:${C.forest};border-radius:10px;padding:8px 14px;font-size:20px;font-weight:800;letter-spacing:1px">${esc(baul.codigo)}</div>
+    <div style="margin-top:10px;font-size:14px;font-weight:700">Tenés ${formatPrice(baul.disponible)} para canjear</div>
+    <div style="margin-top:6px;font-size:13px;line-height:1.5">Canjealos en tu próxima compra por envío gratis, un descuento o un libro de regalo. Escribí el código en el checkout. Vale hasta el ${esc(CANJE_FIN_TEXTO)}.</div>
+    <div style="margin-top:14px">${button(`${origin}/regalos`, 'Ver los regalos', C.mustard, C.forest)}</div>`);
+}
+
+const regaloText = (order: Order, baul?: BaulMail) =>
+  !order.regalo || order.status === 'cancelado'
+    ? []
+    : baul
+      ? ['', `¡Sumaste ${formatPrice(order.regalo)} en regalos! Tu código: ${baul.codigo}. Tenés ${formatPrice(baul.disponible)} para canjear hasta el ${CANJE_FIN_TEXTO}.`]
+      : ['', `Con esta compra sumás ${formatPrice(order.regalo)} en regalos: se acreditan cuando confirmemos el pago.`];
+
 /** Mail al cliente con el estado actual, la línea de tiempo y cuánto falta. */
-export function customerStatusEmail(order: Order, origin: string, note?: string) {
+export function customerStatusEmail(order: Order, origin: string, note?: string, baul?: BaulMail) {
   const eta = etaInfo(order);
   const step = stepIndex(order.status);
   const progress =
@@ -144,6 +179,7 @@ export function customerStatusEmail(order: Order, origin: string, note?: string)
           ${note ? `<p style="margin:12px 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.ink};background:${C.beige};border-radius:12px;padding:12px 14px">${esc(note)}</p>` : ''}
           ${eta ? `<div style="margin-top:18px;background:${C.mustard};border-radius:14px;padding:14px 18px;font-family:${FONT};font-size:16px;font-weight:700;color:${C.forest}">${esc(eta.label)}</div>` : ''}
           ${needsReceipt ? transferBoxHtml(order, track) : ''}
+          ${regaloHtml(order, origin, baul)}
           ${restore ? `<div style="margin-top:20px">${button(restore, 'Volver a armar mi pedido')}</div>` : ''}
           ${
             // Cancelado: la explicación ya está arriba, no se repite la línea de tiempo.
@@ -173,6 +209,7 @@ export function customerStatusEmail(order: Order, origin: string, note?: string)
     ...(note ? ['', note] : []),
     ...(eta ? ['', eta.label] : []),
     ...(restore ? ['', `Volver a armar tu pedido: ${restore}`] : []),
+    ...regaloText(order, baul),
     ...(needsReceipt
       ? [
           '',
@@ -187,6 +224,7 @@ export function customerStatusEmail(order: Order, origin: string, note?: string)
     '',
     ...order.lines.map((l) => `${l.qty} × ${l.title} — ${formatPrice(l.subtotal)}`),
     ...(order.discount ? [`Descuento transferencia: −${formatPrice(order.discount)}`] : []),
+    ...(order.canje ? [`Regalo canjeado (${order.canje.titulo}): −${formatPrice(order.canje.descuento)}`] : []),
     `${shippingRowLabel(order)}: ${shippingRowValue(order)}`,
     `Total: ${formatPrice(order.total)}`,
   ].join('\n');
@@ -198,15 +236,17 @@ export function customerStatusEmail(order: Order, origin: string, note?: string)
 export function shopNewOrderEmail(order: Order, origin: string) {
   const c = order.customer;
   const text = [
-    `Pedido ${order.id} · ${order.method === 'transferencia' ? 'Transferencia (10% off) — el comprobante llega por la web (panel) o por WhatsApp' : 'Mercado Pago'}`,
+    `Pedido ${order.id} · ${order.method === 'transferencia' ? `Transferencia (${order.regalo ? 'regalo de Navidad' : '10% off'}) — el comprobante llega por la web (panel) o por WhatsApp` : 'Mercado Pago'}`,
     `Entrega: ${DELIVERY_LABEL[order.delivery ?? 'envio']}${isLocalDelivery(order.delivery ?? 'envio') ? ' (Córdoba Capital, coordinar por WhatsApp)' : ' (Correo Argentino)'}`,
     '',
     ...order.lines.map((l) => `• ${l.qty} × ${l.title} — ${formatPrice(l.subtotal)}`),
     '',
     `Subtotal: ${formatPrice(order.subtotal)}`,
     ...(order.discount ? [`Descuento: −${formatPrice(order.discount)}`] : []),
+    ...(order.canje ? [`Regalo canjeado (${order.canje.titulo}, ${formatPrice(order.canje.costo)} del baúl de ${order.canje.email}): −${formatPrice(order.canje.descuento)}`] : []),
     ...(order.shippingCost ? [`Envío cobrado: ${formatPrice(order.shippingCost)}`] : []),
     `Total: ${formatPrice(order.total)}`,
+    ...(order.regalo ? [`Suma ${formatPrice(order.regalo)} en regalos al confirmar el pago.`] : []),
     '',
     `Cliente: ${c.nombre} · ${c.email} · ${c.telefono}`,
     order.delivery === 'retiro'

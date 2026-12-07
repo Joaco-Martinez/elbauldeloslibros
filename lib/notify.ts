@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from 'nodemailer';
-import { abandonedCartEmail, customerStatusEmail, reviewRequestEmail, shopNewOrderEmail } from '@/lib/emails';
+import { abandonedCartEmail, customerStatusEmail, reviewRequestEmail, shopNewOrderEmail, type BaulMail } from '@/lib/emails';
+import { baulDe, codigoDe, sumaRegalos } from '@/lib/regalos';
 import type { Order } from '@/lib/orderTypes';
 import { WHATSAPP_DISPLAY } from '@/lib/site';
 import type { Withdrawal } from '@/lib/withdrawals';
@@ -48,7 +49,16 @@ export type MailResult = 'sent' | 'skipped' | 'failed';
 /** Mail al cliente con la novedad del pedido y la línea de tiempo. */
 export async function sendStatusEmail(order: Order, origin: string, note?: string): Promise<MailResult> {
   const cfg = config();
-  const mail = customerStatusEmail(order, origin, note);
+  // Navidad: en el mail del pago confirmado van el código del baúl y el saldo para canjear.
+  let baul: BaulMail | undefined;
+  if (order.status === 'pago_confirmado' && sumaRegalos(order)) {
+    try {
+      baul = { codigo: await codigoDe(order.customer.email), disponible: (await baulDe(order.customer.email)).disponible };
+    } catch (err) {
+      console.error('[regalos] No se pudo armar el baúl para el mail', order.id, err);
+    }
+  }
+  const mail = customerStatusEmail(order, origin, note, baul);
   if (!cfg) {
     console.warn(`[pedidos] Mail al cliente sin configurar (${order.customer.email}) · ${mail.subject}\n${mail.text}`);
     return 'skipped';

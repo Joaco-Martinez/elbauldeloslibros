@@ -22,7 +22,7 @@ export async function createCheckout(order: Order, origin: string): Promise<Chec
 
   const backUrl = `${origin}/checkout/gracias?pedido=${encodeURIComponent(order.id)}`;
   const isPublic = origin.startsWith('https://');
-  const items = [
+  const detailed = [
     ...order.lines.map((l) => ({
       external_code: l.id,
       title: l.title,
@@ -34,6 +34,11 @@ export async function createCheckout(order: Order, origin: string): Promise<Chec
     })),
     ...(order.shippingCost ? [{ external_code: 'envio', title: 'Envío Correo Argentino', quantity: 1, unit_price: money(order.shippingCost) }] : []),
   ];
+  // Con un canje de regalos de Navidad el total ya tiene un descuento que Mercado Pago no acepta como ítem:
+  // se manda el pedido como un solo ítem con el total (el detalle queda en el pedido y en el mail).
+  const items = order.canje
+    ? [{ external_code: order.id, title: `Pedido ${order.id} (con ${order.canje.titulo.toLowerCase()} de regalo)`, quantity: 1, unit_price: money(order.total) }]
+    : detailed;
   // Tiene que coincidir con la suma de los ítems (con Mercado Pago no hay descuento).
   const itemsTotal = items.reduce((s, i) => s + Number(i.unit_price) * i.quantity, 0);
   if (Math.round(itemsTotal) !== order.total) {

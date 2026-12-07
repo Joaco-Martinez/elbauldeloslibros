@@ -1,4 +1,5 @@
 import type { Delivery } from '@/lib/delivery';
+import type { CanjeId } from '@/lib/navidad';
 import type { PaymentMethod } from '@/lib/pricing';
 
 export type OrderStatus = 'recibido' | 'pago_confirmado' | 'preparando' | 'enviado' | 'entregado' | 'cancelado';
@@ -73,6 +74,10 @@ export interface Order {
   paidAfterExpiry?: boolean;
   /** Cuándo el cliente subió el comprobante de transferencia desde la web (ISO). Ver lib/receipts.ts. */
   receiptAt?: string;
+  /** Navidad: regalos que suma este pedido (pagando con transferencia). Cuentan cuando se confirma el pago. */
+  regalo?: number;
+  /** Navidad: canje de regalos usado en este pedido (descuento ya restado del total). */
+  canje?: { id: CanjeId; titulo: string; costo: number; descuento: number; /** Dueño del baúl (email del código). */ email: string };
   /** Unidades que este pedido descontó del stock (se devuelven si se cancela). */
   stockReserved?: { id: string; qty: number }[];
 }

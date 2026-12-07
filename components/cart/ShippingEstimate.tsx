@@ -1,5 +1,6 @@
 'use client';
 
+import { isNavidad } from '@/lib/navidad';
 import { useEffect, useState } from 'react';
 import { formatPrice } from '@/lib/formatPrice';
 import { readSavedProvince, saveProvince } from '@/lib/savedProvince';
@@ -55,7 +56,7 @@ export function ShippingEstimate({ bookCount, transferTotal }: { bookCount: numb
             </p>
             <p className="mt-1">Llega en {SHIPPING_ETA[zone]}.</p>
             <p className="mt-1.5 flex justify-between gap-3 border-t border-beige pt-1.5 text-[13px] font-bold">
-              <span>Total con envío a sucursal (transferencia)</span>
+              <span>Total con envío a sucursal{isNavidad() ? '' : ' (transferencia)'}</span>
               <span className="text-brick">{formatPrice(transferTotal + sucursal)}</span>
             </p>
             {cordoba && <p className="mt-1">En Córdoba Capital también podés retirarlo o recibirlo por Uber Moto.</p>}

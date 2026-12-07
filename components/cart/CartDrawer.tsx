@@ -9,6 +9,7 @@ import { BookCover } from '@/components/ui/BookCover';
 import { Button } from '@/components/ui/Button';
 import { Sticker } from '@/components/ui/Sticker';
 import { formatPrice } from '@/lib/formatPrice';
+import { isNavidad, regaloDe } from '@/lib/navidad';
 import { ShippingEstimate } from './ShippingEstimate';
 import { bgTone } from '@/lib/tokens';
 import { useDialog } from '@/lib/useDialog';
@@ -18,6 +19,12 @@ export function CartDrawer() {
   const { isOpen, close, items, count, total, changeQty, remove, images, maxFor } = useCart();
   const transferTotal = items.reduce((sum, i) => sum + (getBook(i.id)?.precioTransferencia ?? 0) * i.qty, 0);
   const savings = total - transferTotal;
+  // Navidad: precio único; lo que antes era ahorro se suma como regalo pagando con transferencia.
+  const navidad = isNavidad();
+  const regalo = items.reduce((sum, i) => {
+    const b = getBook(i.id);
+    return sum + (b ? regaloDe(b) * i.qty : 0);
+  }, 0);
   const panelRef = useRef<HTMLDivElement>(null);
   useDialog(isOpen, close, panelRef);
 
@@ -143,6 +150,21 @@ export function CartDrawer() {
             </ul>
 
             <div className="border-t-2 border-beige px-5 pb-6 pt-5 md:px-7">
+              {navidad ? (
+                <div className="rounded-[16px] bg-forest px-4 py-3 text-cream">
+                  <div className="flex items-end justify-between gap-3">
+                    <span className="text-[13px] font-bold leading-tight">Total</span>
+                    <span className="display text-[2rem] leading-none text-mustard">{formatPrice(total)}</span>
+                  </div>
+                  {regalo > 0 && (
+                    <Attention className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-mustard px-2.5 py-1 text-[12px] font-bold leading-none text-forest">
+                      <Sticker variant="gift" size={14} inline plain float={false} />
+                      Con transferencia sumás {formatPrice(regalo)} de regalo
+                    </Attention>
+                  )}
+                </div>
+              ) : (
+              <>
               {/* El precio con transferencia primero: es el que más convence. */}
               <div className="rounded-[16px] bg-forest px-4 py-3 text-cream">
                 <div className="flex items-end justify-between gap-3">
@@ -163,8 +185,10 @@ export function CartDrawer() {
                 <span>Con Mercado Pago</span>
                 <span className="font-bold">{formatPrice(total)}</span>
               </div>
+              </>
+              )}
               {/* El envío se ve antes del checkout: elegís la provincia y aparece el costo. */}
-              <ShippingEstimate bookCount={count} transferTotal={transferTotal} />
+              <ShippingEstimate bookCount={count} transferTotal={navidad ? total : transferTotal} />
               <Button href="/checkout" variant="gold" className="mt-4 h-14 w-full text-[16px]" onClick={close}>
                 Finalizar compra
               </Button>

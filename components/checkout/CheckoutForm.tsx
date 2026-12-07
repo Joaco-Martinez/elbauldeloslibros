@@ -16,6 +16,8 @@ import {
 } from '@/lib/delivery';
 import { formatPrice } from '@/lib/formatPrice';
 import { bookCount, computeTotals, TRANSFER_DISCOUNT, type PaymentMethod } from '@/lib/pricing';
+import { CanjeBox, type CanjeElegido } from '@/components/navidad/CanjeBox';
+import { canjeAbierto, canjeDescuento, CANJES, isNavidad } from '@/lib/navidad';
 import { SHIPPING_ETA, shippingCost, shippingZone, type ShippingMode } from '@/lib/shipping';
 import { analyticsItems, track } from '@/lib/analytics';
 import { readSavedProvince, saveProvince } from '@/lib/savedProvince';
@@ -200,6 +202,8 @@ export function CheckoutForm() {
     if (lastDraft.current) saveDraft();
   }, [saveDraft]);
   const [method, setMethod] = useState<PaymentMethod>('transferencia');
+  // Navidad: canje de regalos elegido (se valida otra vez en el servidor).
+  const [canje, setCanje] = useState<CanjeElegido | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<TransferResult | null>(null);
@@ -255,7 +259,12 @@ export function CheckoutForm() {
   };
   const mode = shippingModeOf(delivery);
   const shippingTotal = mode ? (shippingPrices[mode] ?? 0) : 0;
-  const totals = computeTotals(items, method, shippingTotal);
+  const totals = computeTotals(items, method, shippingTotal, canje?.id);
+  const navidad = isNavidad();
+  // Lo que sumaría con transferencia (para tentar a quien eligió Mercado Pago).
+  const regaloConTransferencia = navidad ? computeTotals(items, 'transferencia', shippingTotal, canje?.id).regalo : 0;
+  const unitPrices = totals.lines.flatMap((l) => Array.from({ length: l.qty }, () => l.book.price));
+  const descuentoDe = (id: (typeof CANJES)[number]['id']) => canjeDescuento(CANJES.find((c) => c.id === id)!, unitPrices, shippingTotal);
   // Retiro / Uber: no hay envío que sumar. Correo: hace falta la provincia para saber cuánto sale.
   const totalKnown = !mode || shippingPrices[mode] != null;
   const shippingLine = isCapital
@@ -280,7 +289,7 @@ export function CheckoutForm() {
       const res = await fetch('/api/pedidos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items, customer, method, delivery, draftId: getDraftId() }),
+        body: JSON.stringify({ items, customer, method, delivery, draftId: getDraftId(), ...(totals.canje && canje ? { canje } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -305,6 +314,8 @@ export function CheckoutForm() {
         token: data.token,
         total: data.total,
         discount: data.discount,
+        regalo: data.regalo ?? 0,
+        canjeDescuento: data.canjeDescuento ?? 0,
         email: customer.email,
         emailSent: Boolean(data.emailSent),
       });
@@ -552,12 +563,26 @@ export function CheckoutForm() {
                 checked={method === m.id}
                 onChange={() => setMethod(m.id)}
                 title={m.title}
-                detail={m.detail}
-                badge={m.badge}
+                detail={
+                  navidad && m.id === 'transferencia'
+                    ? `${m.detail} Navidad: te regalamos ${formatPrice(regaloConTransferencia)} para tu próxima compra.`
+                    : m.detail
+                }
+                badge={m.id === 'transferencia' && navidad ? 'Regalo 10%' : m.badge}
               />
             ))}
           </div>
         </fieldset>
+
+        {canjeAbierto() && (
+          <fieldset className="mt-10">
+            <legend className="display t-category text-rust">¿Tenés regalos?</legend>
+            <p className="mt-2 text-[14px] font-medium">Si sumaste regalos en una compra anterior, canjealos acá (uno por compra).</p>
+            <div className="mt-4">
+              <CanjeBox value={canje} onChange={setCanje} descuentoDe={descuentoDe} />
+            </div>
+          </fieldset>
+        )}
       </div>
 
       {/* Resumen */}
@@ -594,11 +619,27 @@ export function CheckoutForm() {
               </dt>
               <dd className="text-right font-bold">{shippingLine}</dd>
             </div>
+            {totals.canje && (
+              <div className="flex justify-between gap-4 text-mustard">
+                <dt className="font-bold">Regalo: {CANJES.find((c) => c.id === totals.canje!.id)!.titulo}</dt>
+                <dd className="font-bold">−{formatPrice(totals.canje.descuento)}</dd>
+              </div>
+            )}
             <div className="flex items-end justify-between gap-4 pt-3">
               <dt className="font-bold">Total</dt>
               <dd className="display text-[2.25rem]">{formatPrice(totals.total)}</dd>
             </div>
           </dl>
+          {navidad && regaloConTransferencia > 0 && (
+            <p className="mt-4 flex items-start gap-2 rounded-[14px] bg-mustard px-4 py-3 text-[13px] font-bold text-forest">
+              <Sticker variant="gift" size={20} inline plain float={false} />
+              <span>
+                {method === 'transferencia'
+                  ? `Con esta compra sumás ${formatPrice(totals.regalo)} de regalo para la próxima.`
+                  : `Pagando con transferencia sumarías ${formatPrice(regaloConTransferencia)} de regalo para la próxima.`}
+              </span>
+            </p>
+          )}
 
           {error && (
             <p role="alert" className="mt-5 rounded-[12px] bg-cream px-4 py-3 text-[13px] font-bold text-brick">

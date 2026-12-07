@@ -4,6 +4,8 @@ import { Marquee } from '@/components/home/Marquee';
 import { StorySplit } from '@/components/home/StorySplit';
 import { FeaturedBooks } from '@/components/home/FeaturedBooks';
 import { SocialBand } from '@/components/home/SocialBand';
+import { RegalosHome } from '@/components/navidad/RegalosHome';
+import { isNavidad } from '@/lib/navidad';
 import { JsonLd, organizationJsonLd, pageSeo, websiteJsonLd } from '@/lib/seo';
 
 // Se rearma cada hora: así cambia solo al empezar el mes y suma las ventas nuevas.
@@ -23,7 +25,9 @@ export default function HomePage() {
       <Hero />
       <Marquee />
       {/* Los libros del mes van antes de la historia: en celular se ven sin tanto scroll. */}
-      <FeaturedBooks />
+      <FeaturedBooks next={isNavidad() ? 'forest' : 'cream'} />
+      {/* Navidad: el baúl de regalos (desaparece solo cuando termina la promo). */}
+      <RegalosHome />
       <StorySplit />
       <SocialBand />
     </>

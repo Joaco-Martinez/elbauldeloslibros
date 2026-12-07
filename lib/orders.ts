@@ -6,6 +6,7 @@ import type { Customer, Order, OrderStatus, Shipping } from '@/lib/orderTypes';
 import { bookCount, computeTotals, type LineInput, type PaymentMethod } from '@/lib/pricing';
 import { shippingCost } from '@/lib/shipping';
 import { PROVINCIAS } from '@/lib/site';
+import { getCanje, normalizarCodigo, type CanjeId } from '@/lib/navidad';
 
 export type { Customer, Order } from '@/lib/orderTypes';
 
@@ -28,9 +29,16 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Valida lo que manda el navegador. Los precios se recalculan después, desde el catálogo. */
 export function parseOrderRequest(
   body: unknown,
-): Result<{ items: LineInput[]; customer: Customer; method: PaymentMethod; delivery: Delivery }> {
+): Result<{
+  items: LineInput[];
+  customer: Customer;
+  method: PaymentMethod;
+  delivery: Delivery;
+  /** Canje de regalos pedido (se valida contra el saldo en /api/pedidos). */
+  canje: { id: CanjeId; codigo: string } | null;
+}> {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Pedido inválido.' };
-  const { items, customer, method, delivery: rawDelivery } = body as Record<string, unknown>;
+  const { items, customer, method, delivery: rawDelivery, canje: rawCanje } = body as Record<string, unknown>;
 
   if (method !== 'transferencia' && method !== 'mercadopago') return { ok: false, error: 'Elegí un medio de pago.' };
   const delivery: Delivery =
@@ -73,7 +81,15 @@ export function parseOrderRequest(
   }
   if (delivery === 'retiro') clean.calle = '';
 
-  return { ok: true, data: { items: cleanItems, customer: clean, method, delivery } };
+  let canje: { id: CanjeId; codigo: string } | null = null;
+  if (rawCanje && typeof rawCanje === 'object') {
+    const { id, codigo } = rawCanje as Record<string, unknown>;
+    const opcion = getCanje(id);
+    if (!opcion || typeof codigo !== 'string') return { ok: false, error: 'Revisá el canje de regalos.' };
+    canje = { id: opcion.id, codigo: normalizarCodigo(codigo) };
+  }
+
+  return { ok: true, data: { items: cleanItems, customer: clean, method, delivery, canje } };
 }
 
 /** Costo de envío según provincia, modalidad y cantidad de libros (siempre calculado en el servidor). */
@@ -82,9 +98,17 @@ export function orderShippingCost(items: LineInput[], provincia: string, deliver
   return mode ? (shippingCost(provincia, mode, bookCount(items)) ?? 0) : 0;
 }
 
-export function createOrder(items: LineInput[], customer: Customer, method: PaymentMethod, delivery: Delivery = 'envio'): Order {
+export function createOrder(
+  items: LineInput[],
+  customer: Customer,
+  method: PaymentMethod,
+  delivery: Delivery = 'envio',
+  /** Canje ya validado (código existente y saldo suficiente). `email`: dueño del baúl. */
+  canjeValidado?: { id: CanjeId; email: string } | null,
+): Order {
   const shippingTotal = orderShippingCost(items, customer.provincia, delivery);
-  const totals = computeTotals(items, method, shippingTotal);
+  const totals = computeTotals(items, method, shippingTotal, canjeValidado?.id);
+  const opcion = canjeValidado ? getCanje(canjeValidado.id) : undefined;
   const now = new Date().toISOString();
   const stamp = Date.now().toString(36).toUpperCase();
   const rand = randomBytes(2).toString('hex').toUpperCase();
@@ -108,6 +132,10 @@ export function createOrder(items: LineInput[], customer: Customer, method: Paym
     discount: totals.discount,
     shippingCost: totals.shipping,
     total: totals.total,
+    ...(totals.regalo > 0 ? { regalo: totals.regalo } : {}),
+    ...(totals.canje && opcion && canjeValidado
+      ? { canje: { id: opcion.id, titulo: opcion.titulo, costo: opcion.costo, descuento: totals.canje.descuento, email: canjeValidado.email } }
+      : {}),
     status: 'recibido',
     history: [{ status: 'recibido', at: now }],
     shipping: {},

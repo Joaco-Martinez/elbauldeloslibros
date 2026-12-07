@@ -3,9 +3,11 @@ import type { CSSProperties } from 'react';
 import { getCategory, type Book } from '@/data/books';
 import { bookRatio } from '@/lib/bookImage';
 import { formatPrice } from '@/lib/formatPrice';
+import { isNavidad, regaloDe } from '@/lib/navidad';
 import { bgTone, type Tone } from '@/lib/tokens';
 import { Attention } from './Attention';
 import { BookImage } from './BookImage';
+import { Sticker } from './Sticker';
 
 interface ProductCardProps {
   book: Book;
@@ -32,13 +34,18 @@ export function ProductCard({ book, badge, showGenre = true }: ProductCardProps)
   const category = getCategory(book.category);
   // Tapa blanda y tapa dura del mismo título: una tarjeta con "Desde" (la página tiene el selector).
   const multi = (book.ediciones?.length ?? 0) > 1;
+  // Navidad: un solo precio y el 10% de transferencia se muestra como regalo.
+  const navidad = isNavidad();
+  const priceLabel = navidad
+    ? `${formatPrice(book.price)}. Pagando con transferencia te regalamos ${formatPrice(regaloDe(book))}`
+    : `${formatPrice(book.precioTransferencia)} con transferencia, ${formatPrice(book.price)} con Mercado Pago`;
 
   return (
     <Link
       href={`/catalogo/${book.id}`}
       className="product-card focus-ring group flex h-full flex-col overflow-hidden rounded-card bg-cream text-ink shadow-[0_2px_0_rgb(0_0_0/0.08)]"
       style={{ '--ring': 'var(--color-forest)' } as CSSProperties}
-      aria-label={`${book.title}${book.author ? `, de ${book.author}` : ''}${multi ? `. ${editionsText(book.ediciones!)}` : ''}. ${multi ? 'Desde ' : ''}${formatPrice(book.precioTransferencia)} con transferencia, ${formatPrice(book.price)} con Mercado Pago${badge ? `. ${badge}` : ''}`}
+      aria-label={`${book.title}${book.author ? `, de ${book.author}` : ''}${multi ? `. ${editionsText(book.ediciones!)}` : ''}. ${multi ? 'Desde ' : ''}${priceLabel}${badge ? `. ${badge}` : ''}`}
     >
       {/* Franja con el color del género. */}
       <span aria-hidden="true" className={`block h-1.5 shrink-0 ${bgTone[category.tone]}`} />
@@ -74,6 +81,17 @@ export function ProductCard({ book, badge, showGenre = true }: ProductCardProps)
           book.formato === 'Tapa dura' && <p className="mt-1 truncate text-[11px] font-bold leading-tight">Tapa dura</p>
         )}
         {/* mt-auto: el precio queda abajo de todo, alineado en toda la fila aunque el título ocupe 1 o 2 renglones. */}
+        {navidad ? (
+          <div className="mt-auto pt-2">
+            <p className="leading-tight">
+              {multi && <span className="mr-1 text-[11px] font-bold">Desde</span>}
+              <span className="text-[16px] font-bold text-brick md:text-[17px]">{formatPrice(book.price)}</span>
+            </p>
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-forest py-0.5 pl-1 pr-2 text-[10.5px] font-bold leading-tight text-cream md:text-[11px]">
+              <Sticker variant="gift" size={14} inline plain float={false} />+{formatPrice(regaloDe(book))} de regalo con transf.
+            </p>
+          </div>
+        ) : (
         <div className="mt-auto pt-2">
           <p className="leading-tight">
             {multi && <span className="mr-1 text-[11px] font-bold">Desde</span>}
@@ -82,6 +100,7 @@ export function ProductCard({ book, badge, showGenre = true }: ProductCardProps)
           </p>
           <p className="mt-0.5 text-[11px] font-medium leading-tight">{formatPrice(book.price)} con Mercado Pago</p>
         </div>
+        )}
       </div>
     </Link>
   );

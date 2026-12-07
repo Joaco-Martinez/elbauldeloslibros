@@ -1,3 +1,4 @@
+import { isNavidad } from '@/lib/navidad';
 import type { Metadata } from 'next';
 import { ClearCartOnMount } from '@/components/cart/ClearCartOnMount';
 import { PageHero } from '@/components/checkout/PageHero';
@@ -55,7 +56,7 @@ export default async function GraciasPage({ searchParams }: { searchParams: Sear
     ? 'Ya estamos preparando tu pedido. Te escribimos por mail para coordinar el envío.'
     : pending
       ? 'Mercado Pago todavía está procesando el pago. Cuando se acredite, te avisamos por mail. Te reservamos los libros por 24 h.'
-      : 'No se cobró nada. Tu carrito sigue guardado: podés intentar de nuevo o elegir transferencia con 10% off.';
+      : `No se cobró nada. Tu carrito sigue guardado: podés intentar de nuevo o elegir transferencia${isNavidad() ? ' (te regalamos el 10%)' : ' con 10% off'}.`;
 
   return (
     <>
