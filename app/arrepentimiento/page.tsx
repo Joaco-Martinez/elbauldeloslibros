@@ -1,3 +1,4 @@
+import { pageSeo } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalLayout } from '@/components/legal/LegalLayout';
@@ -7,7 +8,7 @@ import { WITHDRAWAL_DAYS, whatsappUrl } from '@/lib/site';
 export const metadata: Metadata = {
   title: 'Botón de arrepentimiento',
   description: `Si compraste online, tenés ${WITHDRAWAL_DAYS} días para arrepentirte sin dar explicaciones. Completá el formulario y te damos tu código al instante.`,
-  alternates: { canonical: '/arrepentimiento' },
+  ...pageSeo('/arrepentimiento'),
 };
 
 export default function ArrepentimientoPage() {

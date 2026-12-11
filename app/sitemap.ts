@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { booksInCategory, categories } from '@/data/books';
 import { getAvailableBooks } from '@/lib/stock';
+import { getBookCover } from '@/lib/bookImage';
 import { absoluteUrl } from '@/lib/seo';
 
 // Se rearma cada hora: un libro que se queda sin stock sale del sitemap (su página da 404).
@@ -23,10 +24,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...categories
       .filter((c) => booksInCategory(c.id, books).length > 0)
       .map((c) => ({ url: absoluteUrl(`/catalogo/${c.id}`), changeFrequency: 'weekly' as const, priority: 0.7 })),
-    ...books.map((b) => ({
-      url: absoluteUrl(`/catalogo/${b.id}`),
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    })),
+    ...books.map((b) => {
+      // La tapa va en el sitemap: así aparece en Google Imágenes.
+      const cover = getBookCover(b);
+      return {
+        url: absoluteUrl(`/catalogo/${b.id}`),
+        changeFrequency: 'weekly' as const,
+        priority: 0.8,
+        ...(cover ? { images: [absoluteUrl(cover.src)] } : {}),
+      };
+    }),
   ];
 }

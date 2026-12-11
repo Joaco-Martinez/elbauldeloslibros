@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { Metadata } from 'next';
 import { booksInCategory, categories, oneCardPerTitle } from '@/data/books';
 import { getAvailableBooks } from '@/lib/stock';
-import { pageSeo } from '@/lib/seo';
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd, pageSeo } from '@/lib/seo';
 import { CatalogHero } from '@/components/catalogo/CatalogHero';
 import { CategorySection } from '@/components/catalogo/CategorySection';
 import { WaveDivider } from '@/components/ui/WaveDivider';
@@ -24,6 +24,15 @@ export default async function CatalogoPage() {
 
   return (
     <>
+      <JsonLd
+        data={[
+          breadcrumbJsonLd([
+            { name: 'Inicio', path: '/' },
+            { name: 'Catálogo', path: '/catalogo' },
+          ]),
+          itemListJsonLd('Catálogo de libros', '/catalogo', sections.flatMap((s) => s.books)),
+        ]}
+      />
       <CatalogHero categories={sections.map((s) => s.category)} next={sections[0]?.category.tone ?? 'cream'} />
       {/* h2 oculto para mantener la jerarquía h1 → h2 → h3 */}
       <h2 className="sr-only">Géneros</h2>

@@ -12,9 +12,9 @@ import { JsonLd, organizationJsonLd, pageSeo, websiteJsonLd } from '@/lib/seo';
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: { absolute: 'El Baul de los Libros · Libros nuevos con envío a todo el país' },
+  title: { absolute: 'El Baul de los Libros · Librería online con envío a toda Argentina' },
   description:
-    'Libros nuevos, elegidos uno por uno y enviados a tu casa, en cualquier punto de la Argentina.',
+    'Librería online: libros nuevos de desarrollo personal, finanzas, filosofía, romance y thriller, elegidos uno por uno y enviados a tu casa en cualquier punto de la Argentina.',
   ...pageSeo('/'),
 };
 

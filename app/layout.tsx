@@ -12,7 +12,7 @@ import { books } from '@/data/books';
 import { getBookCover } from '@/lib/bookImage';
 import { loadCatalog, loadedCustomCatalog } from '@/lib/catalog';
 import { getStockMap } from '@/lib/stock';
-import { DEFAULT_SHARE_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/seo';
+import { DEFAULT_SHARE_IMAGE, IS_INDEXABLE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/lib/seo';
 import './globals.css';
 
 const display = Bricolage_Grotesque({
@@ -39,7 +39,7 @@ const script = Pacifico({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'El Baul de los Libros · Libros nuevos con envío a todo el país',
+    default: 'El Baul de los Libros · Librería online con envío a toda Argentina',
     template: '%s · El Baul de los Libros',
   },
   description: SITE_DESCRIPTION,
@@ -52,9 +52,33 @@ export const metadata: Metadata = {
     images: [{ url: DEFAULT_SHARE_IMAGE, alt: 'Un libro abierto junto a un mate' }],
   },
   twitter: { card: 'summary_large_image', images: [DEFAULT_SHARE_IMAGE] },
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large' } },
+  keywords: [
+    'librería online',
+    'comprar libros online',
+    'libros nuevos',
+    'libros con envío a todo el país',
+    'librería Argentina',
+    'librería Córdoba',
+    'libros de desarrollo personal',
+    'libros de finanzas',
+    'regalar libros',
+  ],
+  category: 'Libros',
+  formatDetection: { telephone: false, email: false, address: false },
+  // Las vistas previas de Vercel no se indexan (contenido duplicado del sitio real).
+  robots: IS_INDEXABLE
+    ? {
+        index: true,
+        follow: true,
+        googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
+      }
+    : { index: false, follow: false },
   // Search Console → "Etiqueta HTML": pegar solo el valor de content="…" en GOOGLE_SITE_VERIFICATION.
-  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
+  // Bing Webmaster Tools → "Etiqueta meta": el valor de content="…" en BING_SITE_VERIFICATION.
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } : {}),
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { 'msvalidate.01': process.env.BING_SITE_VERIFICATION.trim() } } : {}),
+  },
 };
 
 export const viewport: Viewport = {

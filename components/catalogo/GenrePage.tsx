@@ -4,7 +4,7 @@ import { booksInCategory, categories, oneCardPerTitle, type Book, type Category 
 import { CatalogHero } from '@/components/catalogo/CatalogHero';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { WaveDivider } from '@/components/ui/WaveDivider';
-import { JsonLd, breadcrumbJsonLd } from '@/lib/seo';
+import { JsonLd, breadcrumbJsonLd, itemListJsonLd } from '@/lib/seo';
 import { bgTone, isDarkTone } from '@/lib/tokens';
 
 export const SORTS = [
@@ -41,11 +41,14 @@ export function GenrePage({ category, available, stock, sort }: GenrePageProps) 
   return (
     <>
       <JsonLd
-        data={breadcrumbJsonLd([
-          { name: 'Inicio', path: '/' },
-          { name: 'Catálogo', path: '/catalogo' },
-          { name: category.label, path: `/catalogo/${category.id}` },
-        ])}
+        data={[
+          breadcrumbJsonLd([
+            { name: 'Inicio', path: '/' },
+            { name: 'Catálogo', path: '/catalogo' },
+            { name: category.label, path: `/catalogo/${category.id}` },
+          ]),
+          itemListJsonLd(`Libros de ${category.label}`, `/catalogo/${category.id}`, list),
+        ]}
       />
       <CatalogHero categories={withStock} current={category} next={category.tone} />
       <section aria-label={`Libros de ${category.label}`} className={`section-pad ${bgTone[category.tone]}`}>
@@ -61,6 +64,8 @@ export function GenrePage({ category, available, stock, sort }: GenrePageProps) 
                   key={s.id}
                   href={s.id === 'recomendados' ? `/catalogo/${category.id}` : `/catalogo/${category.id}?orden=${s.id}`}
                   scroll={false}
+                  // Otro orden es la misma página: que Google no gaste rastreo en cada variante.
+                  rel={s.id === 'recomendados' ? undefined : 'nofollow'}
                   aria-current={sort === s.id ? 'true' : undefined}
                   className={`focus-ring inline-flex h-11 items-center rounded-full border-[1.5px] px-3.5 md:h-9 ${
                     dark ? 'border-cream' : 'border-forest'

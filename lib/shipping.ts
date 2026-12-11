@@ -90,3 +90,51 @@ export function shippingCost(provincia: string, mode: ShippingMode, bookCount: n
   if (!zone || bookCount < 1) return null;
   return packagesFor(bookCount).reduce((sum, box) => sum + RATES[zone][mode][box], 0);
 }
+
+/** Código ISO 3166-2 de cada provincia (sin el "AR-"), para los datos de envío que lee Google. */
+const ISO_REGION: Record<string, string> = {
+  'Buenos Aires': 'B',
+  'Ciudad Autónoma de Buenos Aires': 'C',
+  Catamarca: 'K',
+  Chaco: 'H',
+  Chubut: 'U',
+  Córdoba: 'X',
+  Corrientes: 'W',
+  'Entre Ríos': 'E',
+  Formosa: 'P',
+  Jujuy: 'Y',
+  'La Pampa': 'L',
+  'La Rioja': 'F',
+  Mendoza: 'M',
+  Misiones: 'N',
+  Neuquén: 'Q',
+  'Río Negro': 'R',
+  Salta: 'A',
+  'San Juan': 'J',
+  'San Luis': 'D',
+  'Santa Cruz': 'Z',
+  'Santa Fe': 'S',
+  'Santiago del Estero': 'G',
+  'Tierra del Fuego': 'V',
+  Tucumán: 'T',
+};
+
+/**
+ * Envío de 1 libro a sucursal por zona (lo más barato que paga el cliente), con sus provincias y días.
+ * Lo usan los datos estructurados del producto para que Google muestre "Envío $ X" en los resultados.
+ */
+export function shippingSummary() {
+  return (Object.keys(RATES) as ShippingZone[]).map((zone) => {
+    const [min, max] = (SHIPPING_ETA[zone].match(/\d+/g) ?? ['2', '8']).map(Number);
+    return {
+      zone,
+      rate: RATES[zone].sucursal.kg1,
+      minDays: min,
+      maxDays: max ?? min,
+      regions: Object.entries(ZONES)
+        .filter(([, z]) => z === zone)
+        .map(([provincia]) => ISO_REGION[provincia])
+        .filter(Boolean),
+    };
+  });
+}

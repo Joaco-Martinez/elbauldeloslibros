@@ -2,6 +2,7 @@ import type { Book } from '@/data/books';
 import { getCategory } from '@/data/books';
 import { getBookCover } from '@/lib/bookImage';
 import type { PublicReview } from '@/lib/reviews';
+import { shippingSummary } from '@/lib/shipping';
 import { LEGAL, SOCIAL_LINKS, WHATSAPP_NUMBER, WITHDRAWAL_DAYS } from '@/lib/site';
 
 /**
@@ -14,6 +15,19 @@ export const SITE_DESCRIPTION =
   'Librería online de libros nuevos con envío a domicilio a toda la Argentina. Desarrollo personal, finanzas, filosofía, espiritualidad, romance y thriller, elegidos uno por uno.';
 /** Imagen por defecto al compartir el sitio (WhatsApp, Instagram, Facebook, etc.). */
 export const DEFAULT_SHARE_IMAGE = '/images/inicio-libro-mate.jpg';
+
+/**
+ * ¿Google puede indexar este deploy? Solo producción: las vistas previas de Vercel (*.vercel.app)
+ * duplicarían el contenido y competirían con el dominio real.
+ * Fuera de Vercel (VERCEL_ENV vacío) se indexa normal.
+ */
+export const IS_INDEXABLE = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production';
+
+/** Logo en PNG para Google (no acepta bien SVG): el mismo de "Agregar a inicio", 180 × 180. */
+export const LOGO_PNG = '/apple-icon';
+
+/** Días que tardás en despachar un pedido ya pagado (para Google). Ajustalo si cambia. */
+export const HANDLING_DAYS = { min: 0, max: 2 };
 
 export const absoluteUrl = (path = '/') => `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 
@@ -46,7 +60,7 @@ export function organizationJsonLd() {
     '@id': `${SITE_URL}/#tienda`,
     name: SITE_NAME,
     url: SITE_URL,
-    logo: absoluteUrl('/icon.svg'),
+    logo: absoluteUrl(LOGO_PNG),
     image: absoluteUrl(DEFAULT_SHARE_IMAGE),
     description: SITE_DESCRIPTION,
     ...(LEGAL.email ? { email: LEGAL.email } : {}),
@@ -70,6 +84,8 @@ export function websiteJsonLd() {
     '@type': 'WebSite',
     '@id': `${SITE_URL}/#web`,
     name: SITE_NAME,
+    // Variantes con las que la gente busca la marca (Google las usa para el nombre del sitio).
+    alternateName: ['El Baúl de los Libros', 'Baul de los Libros', 'elbauldeloslibros'],
     url: SITE_URL,
     inLanguage: 'es-AR',
     publisher: { '@id': `${SITE_URL}/#tienda` },
@@ -113,6 +129,7 @@ export function bookJsonLd(book: Book, reviews: PublicReview[], average: number 
       itemCondition: 'https://schema.org/NewCondition',
       availability: 'https://schema.org/InStock',
       seller: { '@id': `${SITE_URL}/#tienda` },
+      shippingDetails: shippingDetailsJsonLd(),
       hasMerchantReturnPolicy: {
         '@type': 'MerchantReturnPolicy',
         applicableCountry: 'AR',
@@ -135,6 +152,44 @@ export function bookJsonLd(book: Book, reviews: PublicReview[], average: number 
           })),
         }
       : {}),
+  };
+}
+
+/** Costo y días de envío por zona (Correo Argentino, 1 libro a sucursal). */
+function shippingDetailsJsonLd() {
+  return shippingSummary()
+    .filter((z) => z.regions.length > 0)
+    .map((z) => ({
+      '@type': 'OfferShippingDetails',
+      shippingRate: { '@type': 'MonetaryAmount', value: z.rate, currency: 'ARS' },
+      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'AR', addressRegion: z.regions },
+      deliveryTime: {
+        '@type': 'ShippingDeliveryTime',
+        handlingTime: { '@type': 'QuantitativeValue', minValue: HANDLING_DAYS.min, maxValue: HANDLING_DAYS.max, unitCode: 'DAY' },
+        transitTime: { '@type': 'QuantitativeValue', minValue: z.minDays, maxValue: z.maxDays, unitCode: 'DAY' },
+      },
+    }));
+}
+
+/** Lista de libros de una página (catálogo o género): ayuda a Google a entender y recorrer la sección. */
+export function itemListJsonLd(name: string, path: string, list: Book[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name,
+    url: absoluteUrl(path),
+    inLanguage: 'es-AR',
+    isPartOf: { '@id': `${SITE_URL}/#web` },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: list.length,
+      itemListElement: list.map((b, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        url: absoluteUrl(`/catalogo/${b.id}`),
+        name: b.title,
+      })),
+    },
   };
 }
 
