@@ -53,7 +53,7 @@ export const CANJES: CanjeOpcion[] = [
     id: 'envio',
     titulo: 'Envío gratis',
     detalle: 'Te regalamos el envío por Correo Argentino (hasta $ 8.600, lo que sale a sucursal).',
-    costo: 6000,
+    costo: 7500,
     tope: 8600,
   },
   {
@@ -67,7 +67,7 @@ export const CANJES: CanjeOpcion[] = [
     id: 'libro',
     titulo: 'Un libro de regalo',
     detalle: 'El libro más caro de tu compra va de regalo (hasta $ 20.000).',
-    costo: 16000,
+    costo: 11000,
     tope: 20000,
   },
 ];

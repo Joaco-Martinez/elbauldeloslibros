@@ -68,7 +68,7 @@ export default function RegalosPage() {
             ))}
           </ol>
           <p className="mt-6 text-[14px] font-medium">
-            Por ejemplo: un libro de {formatPrice(listPrice(18000))} pagado con transferencia te regala {formatPrice(listPrice(18000) - 18000)}. Los regalos se van sumando compra tras compra.
+            Por ejemplo: un libro de {formatPrice(listPrice(11000))} pagado con transferencia te regala {formatPrice(listPrice(11000) - 11000)}. Los regalos se van sumando compra tras compra.
           </p>
         </div>
       </section>
