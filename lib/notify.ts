@@ -237,3 +237,19 @@ export async function sendRegalosRecordatorio(
     return 'failed';
   }
 }
+
+/** Aviso suelto al negocio (lo usa el agente de Instagram). Sin mails configurados, queda en el log. */
+export async function notifyShop(subject: string, text: string): Promise<MailResult> {
+  const cfg = config();
+  if (!cfg) {
+    console.warn(`[aviso] Mails sin configurar · ${subject}\n${text}`);
+    return 'skipped';
+  }
+  try {
+    await sendEmail(cfg, { to: cfg.shop, subject, text });
+    return 'sent';
+  } catch (err) {
+    console.error('[aviso] No se pudo mandar el aviso al negocio', err);
+    return 'failed';
+  }
+}
