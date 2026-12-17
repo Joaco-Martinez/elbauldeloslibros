@@ -12,7 +12,7 @@ Código: `app/api/instagram/webhook/route.ts` y `lib/instagram/` (las instruccio
 
 ## 1. Clave de Claude
 
-1. Entrá a https://console.anthropic.com y creá una cuenta. Es distinta de la de claude.ai.
+1. Entrá a https://platform.claude.com y creá una cuenta. Es distinta de la de claude.ai.
 2. En **Billing**, cargá crédito. Con 5 o 10 dólares alcanza para empezar.
 3. En **API keys**, creá una clave.
 4. En Vercel, entrá a **Settings → Environment Variables** y agregá `ANTHROPIC_API_KEY` con esa clave, en Production.
@@ -49,7 +49,7 @@ Si no responde, revisá en Vercel → **Logs** si aparecen líneas con `[instagr
 
 - **Instagram:** gratis.
 - **Claude:** se cobra por uso. Las instrucciones con el catálogo quedan en caché, así que cada respuesta cuesta del orden de 1 a 2 centavos de dólar.
-- **Control:** el gasto se ve en console.anthropic.com → **Usage**. Ahí también se puede poner un límite mensual.
+- **Control:** el gasto se ve en platform.claude.com → **Usage**. Ahí también se puede poner un límite mensual.
 
 ## Datos que guarda
 
