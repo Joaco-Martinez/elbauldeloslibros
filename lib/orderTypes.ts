@@ -1,3 +1,4 @@
+import type { Canal, Origen } from '@/lib/canales';
 import type { Delivery } from '@/lib/delivery';
 import type { CanjeId } from '@/lib/navidad';
 import type { PaymentMethod } from '@/lib/pricing';
@@ -24,6 +25,8 @@ export interface OrderLine {
   qty: number;
   unitPrice: number;
   subtotal: number;
+  /** Costo del libro al momento de la venta (lo que te salió a vos). Pedidos viejos: se usa el costo actual. */
+  unitCost?: number;
 }
 
 export interface OrderEvent {
@@ -80,4 +83,8 @@ export interface Order {
   canje?: { id: CanjeId; titulo: string; costo: number; descuento: number; /** Dueño del baúl (email del código). */ email: string };
   /** Unidades que este pedido descontó del stock (se devuelven si se cancela). */
   stockReserved?: { id: string; qty: number }[];
+  /** De dónde llegó el cliente (utm / página anterior). Ver lib/canales.ts. */
+  origen?: Origen;
+  /** Canal corregido a mano desde el panel (si no, se deduce de `origen`). */
+  canal?: Canal;
 }

@@ -20,6 +20,7 @@ import { CanjeBox, type CanjeElegido } from '@/components/navidad/CanjeBox';
 import { canjeAbierto, canjeDescuento, CANJES, isNavidad } from '@/lib/navidad';
 import { SHIPPING_ETA, shippingCost, shippingZone, type ShippingMode } from '@/lib/shipping';
 import { analyticsItems, track } from '@/lib/analytics';
+import { readOrigen } from '@/components/analytics/OrigenTracker';
 import { readSavedProvince, saveProvince } from '@/lib/savedProvince';
 import { PROVINCIAS } from '@/lib/site';
 import { TransferConfirmation, type TransferResult } from './TransferConfirmation';
@@ -289,7 +290,7 @@ export function CheckoutForm() {
       const res = await fetch('/api/pedidos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items, customer, method, delivery, draftId: getDraftId(), ...(totals.canje && canje ? { canje } : {}) }),
+        body: JSON.stringify({ items, customer, method, delivery, draftId: getDraftId(), origen: readOrigen(), ...(totals.canje && canje ? { canje } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

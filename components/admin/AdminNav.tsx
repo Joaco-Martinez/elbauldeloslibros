@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { logout } from '@/app/admin/actions';
 import { chargePeriod, formatDay, getServiceStatus, owedCharges } from '@/lib/servicioWeb';
 
-type Tab = 'pedidos' | 'carritos' | 'libros' | 'secciones' | 'stock' | 'opiniones' | 'arrepentimientos' | 'servicio-web';
+type Tab = 'numeros' | 'ventas' | 'gastos' | 'compras' | 'pedidos' | 'carritos' | 'libros' | 'secciones' | 'stock' | 'opiniones' | 'arrepentimientos' | 'servicio-web';
 
 /** Menú del panel: Pedidos / Carritos / Libros / Secciones / Stock / … / Cerrar sesión, con el aviso de pago del servicio web. */
 export async function AdminNav({ current }: { current: Tab }) {
@@ -21,7 +21,11 @@ export async function AdminNav({ current }: { current: Tab }) {
     <>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Panel" className="flex flex-wrap gap-2">
+          {tab('numeros', 'Números')}
           {tab('pedidos', 'Pedidos')}
+          {tab('ventas', 'Libro de ventas')}
+          {tab('gastos', 'Gastos')}
+          {tab('compras', 'Compras')}
           {tab('carritos', 'Carritos')}
           {tab('libros', 'Libros')}
           {tab('secciones', 'Secciones')}

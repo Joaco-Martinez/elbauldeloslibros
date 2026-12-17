@@ -10,6 +10,7 @@ import { canjeAbierto, getCanje } from '@/lib/navidad';
 import { createOrder, parseOrderRequest } from '@/lib/orders';
 import { baulDe, emailDeCodigo } from '@/lib/regalos';
 import { releaseStock, reserveStock } from '@/lib/stock';
+import { getCostMap } from '@/lib/finanzas/costos';
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   const parsed = parseOrderRequest(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  const { items, customer, method, delivery, canje } = parsed.data;
+  const { items, customer, method, delivery, canje, origen } = parsed.data;
 
   // Canje de regalos: el código tiene que existir y el baúl tener saldo (se cuenta en el servidor, nunca en el navegador).
   let canjeValidado: { id: NonNullable<typeof canje>['id']; email: string } | null = null;
@@ -42,6 +43,14 @@ export async function POST(request: Request) {
   if (order.lines.length === 0) {
     return NextResponse.json({ error: 'El carrito está vacío.' }, { status: 400 });
   }
+  // Para el panel de números: costo de cada libro hoy y de dónde llegó el cliente.
+  try {
+    const costos = await getCostMap();
+    order.lines = order.lines.map((l) => (costos[l.id] ? { ...l, unitCost: costos[l.id] } : l));
+  } catch (err) {
+    console.error('[pedidos] No se pudieron leer los costos', err);
+  }
+  if (origen) order.origen = origen;
   if (canje && !order.canje) {
     return NextResponse.json({ error: 'Ese canje no aplica a este pedido (por ejemplo, envío gratis sin envío).' }, { status: 400 });
   }

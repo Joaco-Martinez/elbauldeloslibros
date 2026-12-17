@@ -7,6 +7,7 @@ import { bookCount, computeTotals, type LineInput, type PaymentMethod } from '@/
 import { shippingCost } from '@/lib/shipping';
 import { PROVINCIAS } from '@/lib/site';
 import { getCanje, normalizarCodigo, type CanjeId } from '@/lib/navidad';
+import { parseOrigen, type Origen } from '@/lib/canales';
 
 export type { Customer, Order } from '@/lib/orderTypes';
 
@@ -36,9 +37,10 @@ export function parseOrderRequest(
   delivery: Delivery;
   /** Canje de regalos pedido (se valida contra el saldo en /api/pedidos). */
   canje: { id: CanjeId; codigo: string } | null;
+  origen?: Origen;
 }> {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Pedido inválido.' };
-  const { items, customer, method, delivery: rawDelivery, canje: rawCanje } = body as Record<string, unknown>;
+  const { items, customer, method, delivery: rawDelivery, canje: rawCanje, origen: rawOrigen } = body as Record<string, unknown>;
 
   if (method !== 'transferencia' && method !== 'mercadopago') return { ok: false, error: 'Elegí un medio de pago.' };
   const delivery: Delivery =
@@ -89,7 +91,7 @@ export function parseOrderRequest(
     canje = { id: opcion.id, codigo: normalizarCodigo(codigo) };
   }
 
-  return { ok: true, data: { items: cleanItems, customer: clean, method, delivery, canje } };
+  return { ok: true, data: { items: cleanItems, customer: clean, method, delivery, canje, origen: parseOrigen(rawOrigen) } };
 }
 
 /** Costo de envío según provincia, modalidad y cantidad de libros (siempre calculado en el servidor). */

@@ -3,6 +3,7 @@ import { isAdmin } from '@/lib/adminAuth';
 import { expireUnpaidOrders } from '@/lib/expireOrders';
 import { sendRegalosRecordatorio } from '@/lib/notify';
 import { getOrigin } from '@/lib/origin';
+import { fotoStockDeHoy } from '@/lib/finanzas/metricas';
 import { enviarAvisosRegalos } from '@/lib/regalos';
 import { sendDueReviewRequests } from '@/lib/reviewRequests';
 import { safeEqual } from '@/lib/tokenCompare';
@@ -30,7 +31,12 @@ async function handle(request: Request) {
     console.error('[regalos] No se pudieron mandar los avisos', err);
     return 0;
   });
-  return NextResponse.json({ ok: true, expired, reviewRequests, avisosRegalos });
+  // Panel de números: una foto del stock por día (para ver cómo evoluciona).
+  const fotoStock = await fotoStockDeHoy().catch((err) => {
+    console.error('[numeros] No se pudo guardar la foto del stock', err);
+    return false;
+  });
+  return NextResponse.json({ ok: true, expired, reviewRequests, avisosRegalos, fotoStock });
 }
 
 export const GET = handle;
