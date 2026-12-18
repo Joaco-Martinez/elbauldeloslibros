@@ -217,6 +217,31 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   await Promise.all(sent.map(markOwn));
   const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
 
+  if (reply.aviso === 'libro_sin_stock') {
+    // Piden un libro que no hay: aviso al equipo, pero el agente sigue atendiendo el chat (sin pausa).
+    if (!(await firstNotice(customer, reply.aviso))) return;
+    const name = who ?? `cliente ${customer}`;
+    const libros = reply.libros.length ? reply.libros.join(', ') : 'un libro que no está en stock';
+    await Promise.all([
+      notifyShop(
+        `Instagram: ${name} busca ${libros} (sin stock)`,
+        [
+          `${name} pidió ${libros} y hoy no está en stock. El agente le ofreció otros y sigue atendiendo el chat.`,
+          reply.resumen ? `Resumen: ${reply.resumen}` : '',
+          'Si lo podés conseguir, escribile desde Instagram: https://www.instagram.com/direct/inbox/',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      ),
+      pushAdmin({
+        title: `📚 Piden un libro sin stock`,
+        body: `${name}: ${libros}`,
+        url: '/admin/instagram',
+        tag: `ig-stock-${customer}`,
+      }),
+    ]);
+    return;
+  }
   if (reply.aviso !== 'necesita_persona') return;
   await Promise.all([
     pause(customer, pauseHours(), 'pidió una persona'),
