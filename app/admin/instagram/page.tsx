@@ -71,8 +71,8 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-card bg-beige px-5 py-4 text-[14px]">
         <p className="font-bold">
-          {account
-            ? `Cuenta conectada: ${account.username ? '@' + account.username : account.id}${account.subscribedAt ? ` · suscripta el ${formatDateTime(account.subscribedAt)}` : ' · todavía no se tocó "Conectar la cuenta"'}`
+          {account?.id || account?.webhookId
+            ? `Cuenta conectada: ${account.username ? '@' + account.username : (account.id ?? account.webhookId)}${account.subscribedAt ? ` · suscripta el ${formatDateTime(account.subscribedAt)}` : ' · todavía no se tocó "Conectar la cuenta"'}`
             : 'Todavía no hay una cuenta de Instagram conectada.'}{' '}
           <span className="font-medium">(sistema de Meta: {loginMode() === 'unified' ? 'Unified login' : 'Instagram login'})</span>
         </p>
@@ -82,6 +82,11 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
               {account?.subscribedAt ? 'Volver a conectar' : 'Conectar la cuenta'}
             </button>
           </form>
+        )}
+        {account && (
+          <p className="w-full text-[12px] font-medium">
+            Ids (para soporte): cuenta {account.id ?? '—'} · avisos {account.webhookId ?? '—'} · envío {account.sendId ?? 'todavía no se mandó ninguno'}
+          </p>
         )}
         {conexionText && (
           <p role="status" className={`w-full font-bold ${conexionOk ? 'text-forest' : 'text-brick'}`}>

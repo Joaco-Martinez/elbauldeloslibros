@@ -211,10 +211,15 @@ export async function addChatOrder(id: string, orderId: string) {
 }
 
 export interface ConnectedAccount {
-  id: string;
+  /** Id de la cuenta según el token (botón "Conectar la cuenta"). Vacío si todavía no se conectó. */
+  id?: string;
   username?: string;
   /** ISO: cuándo se suscribió desde el panel. */
   subscribedAt?: string;
+  /** Id de la cuenta que viene en los avisos de Meta (entry.id). Puede no coincidir con `id`. */
+  webhookId?: string;
+  /** Id con el que Meta aceptó el último mensaje enviado. */
+  sendId?: string;
 }
 
 /** Cuenta de Instagram del Baúl (la que contesta). Se guarda desde el panel o desde los avisos de Meta. */

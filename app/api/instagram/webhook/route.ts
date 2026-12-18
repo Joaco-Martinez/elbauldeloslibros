@@ -169,7 +169,9 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   const customer = event.sender?.id;
   if (!customer || customer === account) return;
   // La cuenta del Baúl: hace falta para contestar con Unified login. Se recuerda para el panel.
-  if (account && (await getAccount())?.id !== account) await setAccount({ id: account });
+  // Se guarda aparte el id de los avisos: no pisa el de "Conectar la cuenta" (en Unified login pueden diferir).
+  const saved = await getAccount();
+  if (account && saved?.webhookId !== account) await setAccount({ ...(saved ?? {}), webhookId: account });
   if (!(await firstTime(mid))) return;
 
   const incoming = describe(msg);
@@ -199,7 +201,9 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin });
   await setPending(customer, reply.respuesta);
   console.info(`[instagram] Respuesta lista (${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
-  const sent = await sendText(customer, reply.respuesta, account ?? (await getAccount())?.id);
+  const acc = await getAccount();
+  const { ids: sent, usedId } = await sendText(customer, reply.respuesta, [acc?.sendId, acc?.id, account, acc?.webhookId]);
+  if (usedId && acc?.sendId !== usedId) await setAccount({ ...((await getAccount()) ?? {}), sendId: usedId });
   await Promise.all(sent.map(markOwn));
   const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
 

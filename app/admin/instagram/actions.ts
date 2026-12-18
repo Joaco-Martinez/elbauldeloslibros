@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isAdmin } from '@/lib/adminAuth';
 import { findAccounts, instagramConfigured, subscribeAccount } from '@/lib/instagram/graph';
-import { pause, setAccount, setAgentOff, unpause } from '@/lib/instagram/store';
+import { getAccount, pause, setAccount, setAgentOff, unpause } from '@/lib/instagram/store';
 
 /** Ids de Instagram (IGSID): solo números. */
 const CHAT_RE = /^\d{5,30}$/;
@@ -58,7 +58,7 @@ export async function connectAccount() {
         result = 'error:El token no tiene ninguna cuenta de Instagram asignada. Revisá en Meta que la cuenta del Baúl esté agregada a la configuración.';
       } else {
         await subscribeAccount(account.id);
-        await setAccount({ id: account.id, username: account.username, subscribedAt: new Date().toISOString() });
+        await setAccount({ ...((await getAccount()) ?? {}), id: account.id, username: account.username, subscribedAt: new Date().toISOString() });
         result = `ok:Cuenta ${account.username ? '@' + account.username : account.id} conectada y suscripta a los mensajes.`;
       }
     } catch (err) {

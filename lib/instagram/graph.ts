@@ -68,23 +68,44 @@ async function graph<T>(path: string, init?: { method?: 'GET' | 'POST'; json?: u
 }
 
 /**
- * Manda el texto y devuelve los ids de los mensajes enviados.
- * `accountId`: id de la cuenta profesional del Baúl (viene en cada aviso de Meta como entry.id).
+ * Manda el texto y devuelve los ids de los mensajes enviados y el id de cuenta con el que Meta lo aceptó.
+ * `accountIds`: ids posibles de la cuenta del Baúl, en orden de preferencia (el que ya funcionó, el de
+ * "Conectar la cuenta", el del aviso de Meta). Con Unified login la documentación de Meta no aclara cuál
+ * usar: se prueba en orden y se registra el que anduvo.
  */
-export async function sendText(recipientId: string, text: string, accountId?: string | null): Promise<string[]> {
-  // Unified login: /me es el usuario del sistema, no la cuenta de Instagram: hay que usar el id de la cuenta.
-  const account = accountId || process.env.IG_ACCOUNT_ID?.trim() || null;
-  if (loginMode() === 'unified' && !account) throw new Error('Falta el id de la cuenta de Instagram (IG_ACCOUNT_ID)');
-  const path = `/${account ? encodeURIComponent(account) : 'me'}/messages`;
-  const ids: string[] = [];
-  for (const part of split(text)) {
-    const data = await graph<{ message_id?: string }>(path, {
-      method: 'POST',
-      json: { recipient: { id: recipientId }, message: { text: part } },
-    });
-    if (data.message_id) ids.push(data.message_id);
+export async function sendText(
+  recipientId: string,
+  text: string,
+  accountIds: (string | null | undefined)[] = [],
+): Promise<{ ids: string[]; usedId: string | null }> {
+  const candidates = [...new Set([...accountIds, process.env.IG_ACCOUNT_ID?.trim()].filter((x): x is string => Boolean(x)))];
+  // Instagram login acepta /me; Unified login no (/me es el usuario del sistema).
+  if (loginMode() === 'instagram') candidates.push('me');
+  if (candidates.length === 0) throw new Error('Falta el id de la cuenta de Instagram: tocá "Conectar la cuenta" en el panel');
+
+  const parts = split(text);
+  let lastError: unknown = null;
+  for (const account of candidates) {
+    const path = `/${account === 'me' ? 'me' : encodeURIComponent(account)}/messages`;
+    const ids: string[] = [];
+    try {
+      for (const part of parts) {
+        const data = await graph<{ message_id?: string }>(path, {
+          method: 'POST',
+          json: { recipient: { id: recipientId }, message: { text: part } },
+        });
+        if (data.message_id) ids.push(data.message_id);
+      }
+      console.info(`[instagram] Mensaje enviado (cuenta ${account})`);
+      return { ids, usedId: account === 'me' ? null : account };
+    } catch (err) {
+      // Si ya salió una parte, no se reintenta con otra cuenta (se duplicaría).
+      if (ids.length > 0) throw err;
+      lastError = err;
+      console.warn(`[instagram] Meta no aceptó el envío con la cuenta ${account}:`, err instanceof Error ? err.message : err);
+    }
   }
-  return ids;
+  throw lastError instanceof Error ? lastError : new Error('No se pudo mandar el mensaje');
 }
 
 /** Usuario de Instagram del cliente (para el panel y los avisos). Si Meta no lo da, null: no es grave. */
