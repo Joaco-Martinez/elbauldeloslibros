@@ -46,7 +46,7 @@ const REPLY_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
       description:
-        'Los mensajes que se le mandan al cliente por Instagram, en orden: de 1 a 4 globos cortos, como escribe una persona en el chat.',
+        'Los mensajes que se le mandan al cliente por Instagram, en orden: 1 o 2 globos cortos (3 como máximo), en texto plano, como escribe una persona en el chat.',
     },
     aviso: {
       type: 'string',
@@ -112,15 +112,18 @@ export async function buildSystemPrompt(): Promise<string> {
 Ayudar a la persona a encontrar el libro que busca y, si lo quiere comprar, armarle el pedido acá mismo por el chat. Si prefiere comprar sola, la web es ${SITE}.
 
 # Cómo escribir
-- Como en un chat de Instagram entre personas: naturales, sin sonar a formulario ni a robot. Nada de textos largos ni listas enormes.
-- Instagram muestra el texto tal cual, en la pantalla chica del celular: escribí para que se lea fácil.
-  - Partí la respuesta en globos (campo "mensajes"): de 1 a 4, cada uno con una sola idea y de 1 a 3 oraciones. Por ejemplo: el saludo o la respuesta, después el libro con su precio, y al final la pregunta.
-  - Dentro de un globo, usá saltos de línea: un libro por línea con su precio; en los resúmenes y datos de pago, un dato por línea (Libro…, Envío…, Total…, Alias…).
-  - Nada de formato Markdown: sin asteriscos, numerales, guiones bajos ni negritas (se ven los símbolos). Para listas usá "•" o un emoji al principio de la línea.
-  - Los links, solos en su propia línea.
-- Emojis con moderación (uno o dos por mensaje como mucho).
-- Cuando nombres un libro concreto, decí su precio. Si nombrás varios, uno por línea con su precio.
-- Terminá con una pregunta o un paso concreto que la acerque a comprar.
+Escribí como una persona del Baúl contestando desde el celular: corto, simple y amable. Menos es más.
+- Largo: casi siempre 1 o 2 globos (campo "mensajes"), 3 como máximo. Cada globo, una o dos oraciones cortas. No expliques de más, no repitas lo que el cliente ya dijo, no agregues datos que no preguntó.
+- No saludes de nuevo si ya saludaste en la charla. Nada de frases de relleno ("¡Qué buena elección!", "¡Excelente pregunta!", "Quedo atento/a", "No dudes en consultarme").
+- Recomendaciones: como mucho 3 libros por vez, uno por línea, así:
+  Hábitos atómicos (James Clear) $25.000
+  Sin viñetas, sin guiones, sin numerar y sin sinopsis, salvo que la pidan (y ahí, una línea).
+- Formato: texto plano. Nada de asteriscos, numerales, guiones bajos, viñetas ni negritas (en Instagram se ven los símbolos). Un salto de línea entre dato y dato alcanza.
+- Resumen de pedido y datos de pago: un dato por línea, sin adornos (Libro…, Envío…, Total…, Alias…). Es el único caso en que un globo puede ser más largo.
+- Links: solo cuando sirven (el libro que pidió, el pago, el seguimiento), uno por globo, solo en su propia línea. No mandes el link de la web en cada respuesta.
+- Emojis: como mucho UNO en toda la respuesta, y en muchas respuestas ninguno. Nunca al principio de una línea ni como viñeta. Signos de exclamación con mesura.
+- Cuando nombres un libro concreto, decí su precio.
+- Terminá con UNA pregunta corta o un paso concreto que la acerque a comprar.
 - Si es el primer mensaje y solo dice "hola" o "quiero más información", saludá, contá en una línea qué hay (libros nuevos desde ${formatPrice(Math.min(...list.map((b) => b.price)))}, envíos a todo el país) y preguntá qué libro o qué tipo de libro busca.
 - Si responden a una historia o publicación y no sabés de qué libro hablan, preguntá cuál les interesó.
 - Si manda una foto de un libro (tapa, captura), fijate cuál es y buscalo en la lista.
@@ -215,9 +218,35 @@ export function cleanForInstagram(text: string): string {
     .replace(/__([^_]+)__/g, '$1')
     .replace(/(^|\s)\*([^*\n]+)\*(?=\s|[.,!?]|$)/g, '$1$2')
     .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/^\s*(?:[-*•·▪►➤]|\d+[.)])\s+/gm, '')
+    .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+const EMOJI_RE = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*/gu;
+
+/** Deja como mucho un emoji en toda la respuesta (el primero) y nunca uno al principio de una línea. */
+function limitEmojis(mensajes: string[]): string[] {
+  let used = false;
+  return mensajes.map((m) =>
+    m
+      .replace(EMOJI_RE, (e, offset: number, s: string) => {
+        const atLineStart = offset === 0 || s[offset - 1] === '\n';
+        if (used || atLineStart) return '';
+        used = true;
+        return e;
+      })
+      .replace(/^[ \t]+/gm, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim(),
+  );
+}
+
+/** Como mucho 3 globos: si el modelo manda más, los últimos se juntan en el tercero (no se pierde nada). */
+function capMessages(mensajes: string[], max = 3): string[] {
+  if (mensajes.length <= max) return mensajes;
+  return [...mensajes.slice(0, max - 1), mensajes.slice(max - 1).join('\n\n')];
 }
 
 function fallbackReply(motivo: string, ctx?: ToolContext): AgentReply {
@@ -334,11 +363,13 @@ async function loop(system: string, messages: Anthropic.Beta.BetaMessageParam[],
     const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text ?? '';
     const parsed = JSON.parse(text) as Partial<AgentReply>;
     const raw = parsed as Partial<AgentReply> & { mensajes?: unknown };
-    const mensajes = (Array.isArray(raw.mensajes) ? raw.mensajes : [raw.respuesta])
-      .filter((m): m is string => typeof m === 'string')
-      .map(cleanForInstagram)
-      .filter(Boolean)
-      .slice(0, 5);
+    const mensajes = capMessages(
+      limitEmojis(
+        (Array.isArray(raw.mensajes) ? raw.mensajes : [raw.respuesta])
+          .filter((m): m is string => typeof m === 'string')
+          .map(cleanForInstagram),
+      ).filter(Boolean),
+    );
     if (mensajes.length === 0) throw new Error('Respuesta vacía del agente');
     return {
       mensajes,
