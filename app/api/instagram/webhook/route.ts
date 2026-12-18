@@ -5,29 +5,36 @@ import {
   appendChat,
   firstNotice,
   firstTime,
+  getCachedUsername,
   getChat,
   getLatest,
   getPending,
+  isAgentOff,
   isOwn,
   isPaused,
   markOwn,
   pause,
   setLatest,
   setPending,
+  setUsername,
+  touchChat,
+  type Attachment,
 } from '@/lib/instagram/store';
 import { notifyShop } from '@/lib/notify';
+import { pushAdmin } from '@/lib/push';
 import { safeEqual } from '@/lib/tokenCompare';
 
 /**
  * Agente de Instagram: Meta avisa acá cada mensaje que llega a la cuenta del Baúl.
  * - Contesta con Claude (lib/instagram/agent.ts), con los precios y el stock de la web.
- * - Si el cliente quiere comprar o necesita una persona, manda un mail al negocio.
+ * - Arma pedidos por el chat (quedan cargados en el panel) y guarda los comprobantes que mandan por acá.
+ * - Si el cliente necesita una persona, avisa por mail y push, y se calla en ese chat.
  * - Si respondés vos a mano en un chat, el agente se calla en ese chat por IG_PAUSA_HORAS (12 h por defecto).
- * - IG_AGENTE_APAGADO=1 lo apaga del todo (los mensajes se siguen guardando, pero no responde).
+ * - Se apaga desde el panel (/admin/instagram) o con IG_AGENTE_APAGADO=1 (los mensajes se siguen guardando).
  * Configuración paso a paso: INSTRUCTIVO-AGENTE-INSTAGRAM.md
  */
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /** Espera antes de contestar: si el cliente manda varios mensajes seguidos, se responde una sola vez. */
 const DEBOUNCE_MS = 6000;
@@ -43,7 +50,7 @@ interface MessagingEvent {
     is_echo?: boolean;
     is_deleted?: boolean;
     is_unsupported?: boolean;
-    attachments?: { type?: string }[];
+    attachments?: { type?: string; payload?: { url?: string } }[];
     reply_to?: { story?: { url?: string } };
   };
 }
@@ -75,12 +82,13 @@ export async function POST(request: Request) {
   }
   if (body.object !== 'instagram') return NextResponse.json({ ok: true });
 
+  const origin = process.env.SITE_URL?.trim().replace(/\/$/, '') || new URL(request.url).origin;
   const events = (body.entry ?? []).flatMap((e) => (e.messaging ?? []).map((m) => ({ account: e.id, event: m })));
   // Meta quiere un 200 rápido: el trabajo sigue después de responder.
   after(async () => {
     for (const { account, event } of events) {
       try {
-        await handle(account, event);
+        await handle(account, event, origin);
       } catch (err) {
         console.error('[instagram] Error procesando un mensaje', err);
       }
@@ -89,16 +97,31 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-function describe(msg: NonNullable<MessagingEvent['message']>): string | null {
+const KIND: Record<string, string> = { image: 'una foto', file: 'un archivo', video: 'un video', audio: 'un audio', share: 'una publicación' };
+
+function describe(msg: NonNullable<MessagingEvent['message']>): { text: string; attachments: Attachment[] } | null {
   const parts: string[] = [];
   if (msg.reply_to?.story) parts.push('[El cliente responde a una historia de Instagram de la librería]');
+  const attachments: Attachment[] = [];
+  for (const a of msg.attachments ?? []) {
+    const type = a.type ?? 'archivo';
+    // Fotos y archivos se le muestran al agente (pueden ser un libro o un comprobante).
+    if ((type === 'image' || type === 'file') && a.payload?.url) attachments.push({ type, url: a.payload.url });
+    parts.push(`[Mandó ${KIND[type] ?? `un ${type}`}]`);
+  }
   if (msg.text?.trim()) parts.push(msg.text.trim());
-  const kinds = (msg.attachments ?? []).map((a) => a.type ?? 'archivo');
-  if (kinds.length) parts.push(`[Mandó ${kinds.join(', ')} que no podés ver: pedile que lo escriba]`);
-  return parts.length ? parts.join('\n') : null;
+  return parts.length ? { text: parts.join('\n'), attachments } : null;
 }
 
-async function handle(account: string | undefined, event: MessagingEvent) {
+async function usernameOf(customer: string): Promise<string | null> {
+  const cached = await getCachedUsername(customer);
+  if (cached) return cached;
+  const fresh = await getUsername(customer);
+  if (fresh) await setUsername(customer, fresh);
+  return fresh;
+}
+
+async function handle(account: string | undefined, event: MessagingEvent, origin: string) {
   const msg = event.message;
   const mid = msg?.mid;
   if (!msg || !mid || msg.is_deleted) return;
@@ -119,37 +142,37 @@ async function handle(account: string | undefined, event: MessagingEvent) {
   if (!customer || customer === account) return;
   if (!(await firstTime(mid))) return;
 
-  const text = describe(msg);
-  if (!text) return;
-  await appendChat(customer, { role: 'user', text, at: Date.now() });
-  await setLatest(customer, mid);
+  const incoming = describe(msg);
+  if (!incoming) return;
+  await appendChat(customer, {
+    role: 'user',
+    text: incoming.text,
+    at: Date.now(),
+    ...(incoming.attachments.length ? { attachments: incoming.attachments } : {}),
+  });
+  await Promise.all([setLatest(customer, mid), touchChat(customer)]);
 
-  if (process.env.IG_AGENTE_APAGADO === '1' || !instagramConfigured() || !process.env.ANTHROPIC_API_KEY?.trim()) return;
+  if ((await isAgentOff()) || !instagramConfigured() || !process.env.ANTHROPIC_API_KEY?.trim()) return;
   if (await isPaused(customer)) return;
 
   await new Promise((r) => setTimeout(r, DEBOUNCE_MS));
   if ((await getLatest(customer)) !== mid) return; // llegó otro mensaje: contesta ese
   if (await isPaused(customer)) return;
 
-  const reply = await agentReply(await getChat(customer));
+  const who = await usernameOf(customer);
+  const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin });
   await setPending(customer, reply.respuesta);
   const sent = await sendText(customer, reply.respuesta);
   await Promise.all(sent.map(markOwn));
   const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
 
-  if (reply.aviso === 'ninguno') return;
-  if (reply.aviso === 'necesita_persona') await pause(customer, pauseHours(), 'pidió una persona');
+  if (reply.aviso !== 'necesita_persona') return;
+  await pause(customer, pauseHours(), 'pidió una persona');
   if (!(await firstNotice(customer, reply.aviso))) return;
 
-  const who = (await getUsername(customer)) ?? `cliente ${customer}`;
-  const subject =
-    reply.aviso === 'listo_para_comprar'
-      ? `Instagram: ${who} está listo para comprar`
-      : `Instagram: ${who} necesita que le respondas vos`;
+  const name = who ?? `cliente ${customer}`;
   const lines = [
-    reply.aviso === 'listo_para_comprar'
-      ? `${who} quiere comprar. El agente le pasó el link para hacer el pedido en la web.`
-      : `${who} necesita una persona. El agente le dijo que le escribís vos y no le va a contestar más en ese chat por ${pauseHours()} horas.`,
+    `${name} necesita una persona. El agente le dijo que le escribís vos y no le va a contestar más en ese chat por ${pauseHours()} horas.`,
     '',
     reply.resumen ? `Resumen: ${reply.resumen}` : '',
     reply.libros.length ? `Libros: ${reply.libros.join(', ')}` : '',
@@ -158,6 +181,15 @@ async function handle(account: string | undefined, event: MessagingEvent) {
     ...chat.slice(-8).map((t) => `${t.role === 'user' ? 'Cliente' : 'Baúl'}: ${t.text}`),
     '',
     'Respondé desde Instagram: https://www.instagram.com/direct/inbox/',
+    `Pausar o reactivar el agente en ese chat: ${origin}/admin/instagram`,
   ].filter((l, i, all) => l !== '' || all[i - 1] !== '');
-  await notifyShop(subject, lines.join('\n'));
+  await Promise.all([
+    notifyShop(`Instagram: ${name} necesita que le respondas vos`, lines.join('\n')),
+    pushAdmin({
+      title: `💬 ${name} necesita que le respondas`,
+      body: reply.resumen || 'Un cliente de Instagram pidió hablar con una persona.',
+      url: '/admin/instagram',
+      tag: `ig-${customer}`,
+    }),
+  ]);
 }

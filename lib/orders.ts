@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { fullTitle, getBook } from '@/data/books';
 import { isCordobaCapital, isLocalDelivery, shippingModeOf, type Delivery } from '@/lib/delivery';
 import { MAX_QTY_PER_BOOK } from '@/lib/limits';
+import { newOrderCode } from '@/lib/orderCode';
 import type { Customer, Order, OrderStatus, Shipping } from '@/lib/orderTypes';
 import { bookCount, computeTotals, type LineInput, type PaymentMethod } from '@/lib/pricing';
 import { shippingCost } from '@/lib/shipping';
@@ -117,6 +118,7 @@ export function createOrder(
   return {
     id: `BDL-${stamp}-${rand}`,
     token: randomBytes(16).toString('hex'),
+    codigo: newOrderCode(),
     createdAt: now,
     updatedAt: now,
     method,

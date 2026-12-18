@@ -1,0 +1,16 @@
+{
+  "name": "Panel · El Baul de los Libros",
+  "short_name": "Panel Baúl",
+  "description": "Pedidos, comprobantes y chats de Instagram de El Baul de los Libros.",
+  "lang": "es-AR",
+  "id": "/admin/pedidos",
+  "start_url": "/admin/pedidos",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#F6E7C6",
+  "theme_color": "#B04028",
+  "icons": [
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/apple-icon", "type": "image/png", "sizes": "180x180" }
+  ]
+}

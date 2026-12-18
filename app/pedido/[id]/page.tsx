@@ -53,6 +53,13 @@ export default async function PedidoPage({ params, searchParams }: Props) {
           Pedido {order.id}
           {step >= 0 && ` · Paso ${step + 1} de ${FLOW.length}`}
         </p>
+        {order.codigo && (
+          <p className="mt-2">
+            Código para volver a verlo:{' '}
+            <span className="rounded-[8px] bg-cream px-2 py-0.5 font-bold tracking-[0.15em] text-brick">{order.codigo}</span>{' '}
+            (en <a href="/seguimiento" className="font-bold underline underline-offset-2">/seguimiento</a>)
+          </p>
+        )}
       </PageHero>
       <section aria-label="Estado del pedido" className="section-pad bg-cream">
         <div className="container-site grid gap-y-12 lg:grid-cols-12 lg:gap-x-6">
@@ -88,6 +95,17 @@ export default async function PedidoPage({ params, searchParams }: Props) {
               <p className="mt-8 rounded-card bg-forest px-5 py-4 text-[14px] font-bold text-cream">
                 🎁 Con este pedido sumás {formatPrice(order.regalo ?? 0)} en regalos. Se acreditan cuando confirmemos el pago.
               </p>
+            )}
+            {order.method === 'mercadopago' && order.status === 'recibido' && order.mpInitPoint && (
+              <div className="mt-8 rounded-card bg-beige p-5 md:p-6">
+                <p className="text-[15px] font-bold">Falta el pago</p>
+                <p className="mt-1 text-[14px] font-medium leading-[1.45]">
+                  Pagá {formatPrice(order.total)} con Mercado Pago (tarjeta, débito o dinero en cuenta). Apenas se acredita, te avisamos por mail.
+                </p>
+                <Button href={order.mpInitPoint} variant="gold" className="mt-4">
+                  Pagar con Mercado Pago
+                </Button>
+              </div>
             )}
             {needsReceipt && (
               <div className="mt-8">

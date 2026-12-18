@@ -4,7 +4,17 @@ import { sendStatusEmail } from '@/lib/notify';
 import { orderStore } from '@/lib/orderStore';
 import { applyStatusChange } from '@/lib/orders';
 import type { Order } from '@/lib/orderTypes';
+import { pushAdmin } from '@/lib/push';
 import { reserveStock } from '@/lib/stock';
+import { formatPrice } from '@/lib/formatPrice';
+
+const pushPaid = (o: Order, extra = '') =>
+  pushAdmin({
+    title: `💳 Pago acreditado · ${formatPrice(o.total)}`,
+    body: `${o.customer.nombre} pagó con Mercado Pago${extra}. Ya podés prepararlo.`,
+    url: `/admin/pedidos/${encodeURIComponent(o.id)}`,
+    tag: `pago-${o.id}`,
+  });
 
 /**
  * Registra un pago aprobado de Mercado Pago en el pedido (lo usan el aviso automático y la página de "¡Gracias!").
@@ -17,7 +27,7 @@ export async function recordMpPayment(order: Order, paymentRef: string, origin: 
     const { order: updated } = applyStatusChange(order, { status: 'pago_confirmado', note: 'Pago acreditado en Mercado Pago.' });
     updated.mpPaymentId = paymentRef;
     await orderStore.save(updated);
-    await sendStatusEmail(updated, origin);
+    await Promise.all([sendStatusEmail(updated, origin), pushPaid(updated)]);
     return updated;
   }
 
@@ -33,7 +43,7 @@ export async function recordMpPayment(order: Order, paymentRef: string, origin: 
       updated.expiredAt = undefined;
       await orderStore.save(updated);
       if (canRevalidate) revalidatePath('/', 'layout');
-      await sendStatusEmail(updated, origin);
+      await Promise.all([sendStatusEmail(updated, origin), pushPaid(updated, ' (después de vencer la reserva; había stock)')]);
       return updated;
     }
     const { order: updated } = applyStatusChange(order, {
@@ -43,6 +53,12 @@ export async function recordMpPayment(order: Order, paymentRef: string, origin: 
     updated.mpPaymentId = paymentRef;
     updated.paidAfterExpiry = true;
     await orderStore.save(updated);
+    await pushAdmin({
+      title: '⚠ Pago después de vencer, sin stock',
+      body: `${updated.customer.nombre} pagó ${formatPrice(updated.total)} con Mercado Pago pero ya no hay stock. Devolvé el pago o conseguí el libro.`,
+      url: `/admin/pedidos/${encodeURIComponent(updated.id)}`,
+      tag: `pago-${updated.id}`,
+    });
     return updated;
   }
 

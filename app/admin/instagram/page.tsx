@@ -1,0 +1,148 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { AdminNav } from '@/components/admin/AdminNav';
+import { ChatPauseForm } from '@/components/admin/ChatPauseForm';
+import { LoginForm } from '@/components/admin/LoginForm';
+import { PageHero } from '@/components/checkout/PageHero';
+import { WaveDivider } from '@/components/ui/WaveDivider';
+import { adminEnabled, isAdmin } from '@/lib/adminAuth';
+import { formatPrice } from '@/lib/formatPrice';
+import { instagramConfigured } from '@/lib/instagram/graph';
+import { chatOrders, getCachedUsername, getChat, isAgentOff, pauseReason, recentChats } from '@/lib/instagram/store';
+import { formatDateTime, stepLabel } from '@/lib/orderStatus';
+import { orderStore } from '@/lib/orderStore';
+import type { Order } from '@/lib/orderTypes';
+import { setAgentSwitch } from './actions';
+
+export const metadata: Metadata = { title: 'Instagram', robots: { index: false, follow: false } };
+export const dynamic = 'force-dynamic';
+
+const SHOWN = 30;
+
+export default async function AdminInstagramPage() {
+  if (!adminEnabled() || !(await isAdmin())) {
+    return (
+      <Shell>
+        <LoginForm next="/admin/instagram" />
+      </Shell>
+    );
+  }
+
+  const off = await isAgentOff();
+  const forcedOff = process.env.IG_AGENTE_APAGADO === '1';
+  const missing = [
+    !instagramConfigured() && 'IG_ACCESS_TOKEN / IG_APP_SECRET',
+    !process.env.ANTHROPIC_API_KEY?.trim() && 'ANTHROPIC_API_KEY',
+  ].filter(Boolean);
+
+  const chats = await Promise.all(
+    (await recentChats(SHOWN)).map(async ({ id, at }) => {
+      const [turns, user, paused, orderIds] = await Promise.all([getChat(id), getCachedUsername(id), pauseReason(id), chatOrders(id)]);
+      const orders = (await Promise.all(orderIds.map((o) => orderStore.get(o)))).filter((o): o is Order => o !== null);
+      return { id, at, user, paused, orders, last: turns.slice(-2) };
+    }),
+  );
+
+  return (
+    <Shell>
+      <AdminNav current="instagram" />
+
+      <div className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-card px-5 py-4 text-[14px] ${off || missing.length ? 'bg-mustard text-forest' : 'bg-forest text-cream'}`}>
+        <p className="font-bold">
+          {missing.length
+            ? `El agente no puede contestar: faltan ${missing.join(' y ')} en las variables del sitio.`
+            : off
+              ? 'El agente está apagado: los mensajes se guardan pero no contesta.'
+              : 'El agente está contestando los mensajes de Instagram.'}
+        </p>
+        {!forcedOff && !missing.length && (
+          <form action={setAgentSwitch}>
+            <input type="hidden" name="apagar" value={off ? '0' : '1'} />
+            <button type="submit" className={`btn h-10 px-4 text-[13px] ${off ? 'bg-forest text-cream' : 'border-[1.5px] border-current'}`}>
+              {off ? 'Prenderlo' : 'Apagarlo en todos los chats'}
+            </button>
+          </form>
+        )}
+        {forcedOff && <p className="text-[13px] font-medium">Está apagado con IG_AGENTE_APAGADO=1 en las variables del sitio.</p>}
+      </div>
+      <p className="mt-3 text-[13px] font-medium">
+        Si respondés vos desde Instagram, el agente se calla solo en ese chat por {Number(process.env.IG_PAUSA_HORAS) || 12} horas. Los
+        pedidos que arma quedan en{' '}
+        <Link href="/admin/pedidos" className="font-bold underline underline-offset-2">
+          Pedidos
+        </Link>{' '}
+        con la etiqueta Instagram.
+      </p>
+
+      <h2 className="display t-category mt-10 text-rust">Chats recientes.</h2>
+      {chats.length === 0 ? (
+        <p className="mt-4 rounded-card bg-beige px-5 py-4 text-[14px] font-medium">Todavía no llegó ningún mensaje.</p>
+      ) : (
+        <ul className="mt-4 divide-y-2 divide-beige rounded-card border-2 border-beige">
+          {chats.map((c) => (
+            <li key={c.id} className="space-y-3 px-4 py-4 md:px-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-[15px] font-bold">
+                  {c.user ?? `Cliente ${c.id.slice(-6)}`}
+                  {c.user?.startsWith('@') && (
+                    <a
+                      href={`https://www.instagram.com/${c.user.slice(1)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-2 text-[12px] font-bold underline underline-offset-2"
+                    >
+                      perfil ↗
+                    </a>
+                  )}
+                </p>
+                <p className="text-[12px] font-medium">{formatDateTime(new Date(c.at).toISOString())}</p>
+              </div>
+              {c.last.length > 0 && (
+                <div className="space-y-1 text-[13px]">
+                  {c.last.map((t, i) => (
+                    <p key={i} className="line-clamp-2">
+                      <span className="font-bold">{t.role === 'user' ? 'Cliente' : 'Baúl'}:</span> {t.text}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {c.orders.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {c.orders.map((o) => (
+                    <li key={o.id}>
+                      <Link
+                        href={`/admin/pedidos/${encodeURIComponent(o.id)}`}
+                        className="focus-ring inline-block rounded-full bg-beige px-3 py-1 text-[12px] font-bold hover:underline"
+                      >
+                        {o.codigo ?? o.id} · {formatPrice(o.total)} · {stepLabel(o.status, o)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ChatPauseForm chatId={c.id} paused={c.paused} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-4 text-[13px] font-medium">
+        Para escribirles:{' '}
+        <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-2">
+          bandeja de Instagram ↗
+        </a>
+      </p>
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <PageHero id="instagram-admin-title" title="Instagram." />
+      <section aria-label="Agente de Instagram" className="section-pad bg-cream">
+        <div className="container-site">{children}</div>
+      </section>
+      <WaveDivider top="cream" bottom="forest" variant={2} />
+    </>
+  );
+}

@@ -210,6 +210,7 @@ export function customerStatusEmail(order: Order, origin: string, note?: string,
           ${timelineHtml(order)}`
           }
           <div style="margin-top:10px">${button(track, 'Ver mi pedido', C.brick)}</div>
+          ${order.codigo ? `<p style="margin:10px 0 0;font-family:${FONT};font-size:13px;color:${C.ink}">Código del pedido: <b style="letter-spacing:2px">${esc(order.codigo)}</b> · también lo podés ver escribiéndolo en ${esc(origin)}/seguimiento</p>` : ''}
           <h2 style="margin:28px 0 8px;font-family:${FONT};font-size:18px;font-weight:800;color:${C.forest}">Tu compra</h2>
           ${summaryHtml(order)}
           <p style="margin:24px 0 0;font-family:${FONT};font-size:12px;color:${C.ink};line-height:1.5">¿Dudas? Escribinos por WhatsApp al ${esc(WHATSAPP_DISPLAY)}.</p>
@@ -242,6 +243,7 @@ export function customerStatusEmail(order: Order, origin: string, note?: string,
     ...(order.status === 'cancelado' ? [] : ['', timelineText]),
     '',
     `Seguí tu pedido: ${track}`,
+    ...(order.codigo ? [`Código del pedido: ${order.codigo} (también en ${origin}/seguimiento)`] : []),
     '',
     ...order.lines.map((l) => `${l.qty} × ${l.title} — ${formatPrice(l.subtotal)}`),
     ...(order.discount ? [`Descuento transferencia: −${formatPrice(order.discount)}`] : []),
@@ -257,7 +259,8 @@ export function customerStatusEmail(order: Order, origin: string, note?: string,
 export function shopNewOrderEmail(order: Order, origin: string) {
   const c = order.customer;
   const text = [
-    `Pedido ${order.id} · ${order.method === 'transferencia' ? `Transferencia (${order.regalo ? 'regalo de Navidad' : '10% off'}) — el comprobante llega por la web (panel) o por WhatsApp` : 'Mercado Pago'}`,
+    ...(order.instagram ? [`📸 Pedido armado por el agente de Instagram${order.instagram?.usuario ? ` con ${order.instagram.usuario}` : ''}.`] : []),
+    `Pedido ${order.id}${order.codigo ? ` (código ${order.codigo})` : ''} · ${order.method === 'transferencia' ? `Transferencia (${order.regalo ? 'regalo de Navidad' : '10% off'}) — el comprobante llega por la web (panel) o por WhatsApp` : 'Mercado Pago'}`,
     `Entrega: ${DELIVERY_LABEL[order.delivery ?? 'envio']}${isLocalDelivery(order.delivery ?? 'envio') ? ' (Córdoba Capital, coordinar por WhatsApp)' : ' (Correo Argentino)'}`,
     '',
     ...order.lines.map((l) => `• ${l.qty} × ${l.title} — ${formatPrice(l.subtotal)}`),

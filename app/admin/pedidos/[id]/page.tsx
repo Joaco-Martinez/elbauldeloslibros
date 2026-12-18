@@ -16,6 +16,8 @@ import { opinionUrl } from '@/lib/receipt';
 import { REVIEW_AFTER_DAYS } from '@/lib/reviewRequests';
 import { etaInfo, formatDateTime, stepLabel } from '@/lib/orderStatus';
 import { orderStore } from '@/lib/orderStore';
+import { pauseReason } from '@/lib/instagram/store';
+import { ChatPauseForm } from '@/components/admin/ChatPauseForm';
 
 export const metadata: Metadata = { title: 'Pedido', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -39,6 +41,7 @@ export default async function AdminPedidoPage({ params }: { params: Promise<{ id
       : null;
   const reminder = order.status === 'recibido' ? customerWhatsappUrl(order.customer.telefono, paymentReminderText(order)) : null;
   const trackingPath = `/pedido/${encodeURIComponent(order.id)}?t=${order.token}`;
+  const igPaused = order.instagram ? await pauseReason(order.instagram.chatId) : null;
 
   return (
     <>
@@ -65,6 +68,24 @@ export default async function AdminPedidoPage({ params }: { params: Promise<{ id
               Vista previa del mail
             </a>
           </div>
+
+          {order.codigo && (
+            <p className="mt-4 text-[13px] font-medium">
+              Código para el cliente: <span className="font-bold tracking-[0.15em]">{order.codigo}</span> (lo ve en /seguimiento)
+            </p>
+          )}
+
+          {order.instagram && (
+            <div className="mt-6 space-y-3 rounded-card bg-beige px-5 py-4 text-[14px]">
+              <p className="font-bold">
+                📸 Pedido armado por el agente de Instagram{order.instagram.usuario ? ` con ${order.instagram.usuario}` : ''}.{' '}
+                <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                  Abrir Instagram ↗
+                </a>
+              </p>
+              <ChatPauseForm chatId={order.instagram.chatId} paused={igPaused} orderId={order.id} />
+            </div>
+          )}
 
           {(alert || reminder) && (
             <div
@@ -146,7 +167,7 @@ export default async function AdminPedidoPage({ params }: { params: Promise<{ id
                   </p>
                 </>
               ) : (
-                <p className="font-bold">Todavía no subió el comprobante por la web (puede habértelo mandado por WhatsApp).</p>
+                <p className="font-bold">Todavía no mandó el comprobante (ni por la web ni por Instagram; puede habértelo mandado por WhatsApp).</p>
               )}
             </div>
           )}

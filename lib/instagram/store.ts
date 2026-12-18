@@ -7,20 +7,38 @@ import { upstashConfig, upstashPipeline } from '@/lib/upstash';
  * - ig:visto:<mid>   mensajes ya procesados (Instagram a veces manda el mismo aviso dos veces).
  * - ig:propio:<mid>  mensajes que mandó el agente (para distinguirlos de los que mandás vos a mano).
  * - ig:ultimo:<id>   último mensaje recibido (si el cliente manda varios seguidos, se contesta una vez).
- * - ig:aviso:<id>    ya se mandó el mail de "listo para comprar" (uno por día por chat).
+ * - ig:aviso:<id>    ya se mandó el aviso de "necesita una persona" (uno por día por chat).
+ * - ig:pedidos:<id>  pedidos que armó el agente en ese chat (60 días).
+ * - ig:usuario:<id>  @usuario del cliente (para el panel y los avisos).
+ * - ig:chats         chats con su último mensaje (lista del panel, sorted set).
+ * - ig:apagado       interruptor general desde el panel (además de IG_AGENTE_APAGADO).
  */
+
+export interface Attachment {
+  /** image, file, video, audio, share… (lo que manda Instagram). */
+  type: string;
+  url: string;
+}
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
   text: string;
   at: number;
+  /** Fotos o archivos que mandó el cliente en ese mensaje (links de Instagram: vencen en unos días). */
+  attachments?: Attachment[];
 }
 
 const DAY = 24 * 60 * 60;
 const CHAT_TTL = 7 * DAY;
 const MAX_TURNS = 30;
 
-const memory = new Map<string, { value: string; expires: number }>();
+// Sin Redis: en memoria, compartida por todo el proceso (el webhook y el panel se cargan como módulos distintos).
+const shared = globalThis as typeof globalThis & {
+  __igMemory?: Map<string, { value: string; expires: number }>;
+  __igMemoryZ?: Map<string, Map<string, number>>;
+};
+const memory = (shared.__igMemory ??= new Map<string, { value: string; expires: number }>());
+const memoryZ = (shared.__igMemoryZ ??= new Map<string, Map<string, number>>());
 
 async function run(commands: (string | number)[][]): Promise<unknown[]> {
   const cfg = upstashConfig();
@@ -45,6 +63,21 @@ async function run(commands: (string | number)[][]): Promise<unknown[]> {
       case 'DEL':
         memory.delete(k);
         return 1;
+      case 'EXPIRE':
+        if (alive) alive.expires = now + Number(args[0]) * 1000;
+        return alive ? 1 : 0;
+      case 'ZADD': {
+        const z = memoryZ.get(k) ?? new Map<string, number>();
+        z.set(String(args[1]), Number(args[0]));
+        memoryZ.set(k, z);
+        return 1;
+      }
+      case 'ZRANGE': {
+        // Solo el uso de acá: ZRANGE key 0 n-1 REV WITHSCORES
+        const n = Number(args[1]) + 1;
+        const sorted = [...(memoryZ.get(k) ?? new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+        return sorted.flatMap(([m, score]) => [m, String(score)]);
+      }
       default:
         throw new Error(`Comando no soportado en memoria: ${cmd}`);
     }
@@ -114,4 +147,65 @@ export async function setPending(id: string, text: string) {
 export async function getPending(id: string): Promise<string | null> {
   const [raw] = await run([['GET', `ig:pendiente:${id}`]]);
   return typeof raw === 'string' ? raw : null;
+}
+
+export async function unpause(id: string) {
+  await run([['DEL', `ig:pausa:${id}`]]);
+}
+
+/** Motivo de la pausa del chat, o null si el agente está contestando. */
+export async function pauseReason(id: string): Promise<string | null> {
+  const [raw] = await run([['GET', `ig:pausa:${id}`]]);
+  return typeof raw === 'string' ? raw : null;
+}
+
+/** Interruptor general del panel. */
+export async function isAgentOff(): Promise<boolean> {
+  if (process.env.IG_AGENTE_APAGADO === '1') return true;
+  const [raw] = await run([['GET', 'ig:apagado']]);
+  return raw === '1';
+}
+
+export async function setAgentOff(off: boolean) {
+  await run([off ? ['SET', 'ig:apagado', '1'] : ['DEL', 'ig:apagado']]);
+}
+
+/** Anota el chat en la lista del panel. */
+export async function touchChat(id: string, at = Date.now()) {
+  await run([['ZADD', 'ig:chats', at, id]]);
+}
+
+/** Chats más recientes primero: [{ id, at }]. */
+export async function recentChats(limit = 50): Promise<{ id: string; at: number }[]> {
+  const [raw] = await run([['ZRANGE', 'ig:chats', 0, limit - 1, 'REV', 'WITHSCORES']]);
+  if (!Array.isArray(raw)) return [];
+  const out: { id: string; at: number }[] = [];
+  for (let i = 0; i + 1 < raw.length; i += 2) out.push({ id: String(raw[i]), at: Number(raw[i + 1]) });
+  return out;
+}
+
+export async function setUsername(id: string, username: string) {
+  await run([['SET', `ig:usuario:${id}`, username, 'EX', 30 * DAY]]);
+}
+
+export async function getCachedUsername(id: string): Promise<string | null> {
+  const [raw] = await run([['GET', `ig:usuario:${id}`]]);
+  return typeof raw === 'string' ? raw : null;
+}
+
+/** Pedidos que armó el agente en este chat (el más nuevo al final). */
+export async function chatOrders(id: string): Promise<string[]> {
+  const [raw] = await run([['GET', `ig:pedidos:${id}`]]);
+  if (typeof raw !== 'string') return [];
+  try {
+    const list = JSON.parse(raw) as unknown;
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function addChatOrder(id: string, orderId: string) {
+  const list = [...(await chatOrders(id)).filter((o) => o !== orderId), orderId].slice(-10);
+  await run([['SET', `ig:pedidos:${id}`, JSON.stringify(list), 'EX', 60 * DAY]]);
 }

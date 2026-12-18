@@ -87,4 +87,8 @@ export interface Order {
   origen?: Origen;
   /** Canal corregido a mano desde el panel (si no, se deduce de `origen`). */
   canal?: Canal;
+  /** Código corto para ver el pedido desde /seguimiento (ej. "K7Q2MX"). Pedidos viejos no lo tienen. */
+  codigo?: string;
+  /** Pedidos armados por el agente de Instagram: chat del cliente. */
+  instagram?: { chatId: string; usuario?: string };
 }

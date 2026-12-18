@@ -23,7 +23,15 @@ export function OrderRow({ order: o, alert }: { order: Order; alert: Alert | nul
       >
         <span>
           <span className="block text-[14px] font-bold">{o.id}</span>
-          <span className="block text-[12px] font-medium">{formatDateTime(o.createdAt)}</span>
+          <span className="block text-[12px] font-medium">
+            {formatDateTime(o.createdAt)}
+            {o.codigo && <> · {o.codigo}</>}
+          </span>
+          {o.instagram && (
+            <span className="mt-1 inline-block rounded-full bg-brick px-2 py-0.5 text-[11px] font-bold text-cream">
+              Instagram{o.instagram?.usuario ? ` · ${o.instagram.usuario}` : ''}
+            </span>
+          )}
         </span>
         <span className="text-[14px] font-medium">
           {o.customer.nombre}

@@ -45,6 +45,11 @@ export function Footer() {
         </Link>
         <ul className="flex flex-wrap gap-x-5 gap-y-2 font-medium">
           <li>
+            <Link href="/seguimiento" className="focus-ring rounded-sm font-bold hover:underline">
+              Seguí tu pedido
+            </Link>
+          </li>
+          <li>
             <Link href="/cambios-y-devoluciones" className="focus-ring rounded-sm hover:underline">
               Cambios y devoluciones
             </Link>

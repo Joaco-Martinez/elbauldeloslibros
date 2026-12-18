@@ -12,6 +12,7 @@ const ALWAYS_OPEN = [
   '/admin',
   '/mantenimiento',
   '/pedido',
+  '/seguimiento',
   '/checkout/gracias',
   '/arrepentimiento',
   '/cambios-y-devoluciones',

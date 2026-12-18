@@ -45,6 +45,7 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  manifest: '/manifest.webmanifest',
   // La canónica va en cada página (si se pusiera acá, la heredarían todas y Google las tomaría por el inicio).
   openGraph: {
     type: 'website',

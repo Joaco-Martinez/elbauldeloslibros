@@ -69,3 +69,42 @@ export async function getUsername(igsid: string): Promise<string | null> {
     return null;
   }
 }
+
+export interface Downloaded {
+  mime: string;
+  /** base64 */
+  data: string;
+  bytes: number;
+}
+
+/** Baja una foto o archivo que mandó el cliente (los links de Instagram vencen). null si falla o pesa más de maxBytes. */
+export async function downloadAttachment(url: string, maxBytes = 4 * 1024 * 1024): Promise<Downloaded | null> {
+  try {
+    const host = new URL(url).hostname;
+    // Solo links de Meta (cdn de Instagram / Facebook): nunca bajar de cualquier lado.
+    if (!/(^|\.)(cdninstagram\.com|fbcdn\.net|fbsbx\.com|instagram\.com|facebook\.com)$/.test(host)) return null;
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const declared = Number(res.headers.get('content-length') ?? 0);
+    if (declared > maxBytes) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length === 0 || buf.length > maxBytes) return null;
+    let mime = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    if (mime === 'image/jpg') mime = 'image/jpeg';
+    // Algunos CDN mandan application/octet-stream: se mira la firma del archivo.
+    if (!mime || mime === 'application/octet-stream') mime = sniff(buf) ?? mime;
+    return { mime, data: buf.toString('base64'), bytes: buf.length };
+  } catch (err) {
+    console.error('[instagram] No se pudo bajar un adjunto', err);
+    return null;
+  }
+}
+
+function sniff(buf: Buffer): string | null {
+  if (buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
+  if (buf.subarray(0, 4).toString('hex') === '89504e47') return 'image/png';
+  if (buf.subarray(0, 4).toString('ascii') === '%PDF') return 'application/pdf';
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  if (buf.subarray(0, 3).toString('ascii') === 'GIF') return 'image/gif';
+  return null;
+}
