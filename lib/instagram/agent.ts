@@ -24,6 +24,9 @@ const MAX_STEPS = 8;
 export type Aviso = 'ninguno' | 'necesita_persona';
 
 export interface AgentReply {
+  /** Los globos que se mandan, en orden (1 a 4). */
+  mensajes: string[];
+  /** Todo junto (para el historial y los avisos). */
   respuesta: string;
   aviso: Aviso;
   /** Títulos que le interesan al cliente (para el aviso). */
@@ -39,7 +42,12 @@ export interface AgentReply {
 const REPLY_SCHEMA = {
   type: 'object',
   properties: {
-    respuesta: { type: 'string', description: 'El mensaje que se le manda al cliente por Instagram.' },
+    mensajes: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'Los mensajes que se le mandan al cliente por Instagram, en orden: de 1 a 4 globos cortos, como escribe una persona en el chat.',
+    },
     aviso: {
       type: 'string',
       enum: ['ninguno', 'necesita_persona'],
@@ -48,7 +56,7 @@ const REPLY_SCHEMA = {
     libros: { type: 'array', items: { type: 'string' }, description: 'Títulos que le interesan al cliente.' },
     resumen: { type: 'string', description: 'Para el dueño: en una o dos líneas, qué quiere el cliente.' },
   },
-  required: ['respuesta', 'aviso', 'libros', 'resumen'],
+  required: ['mensajes', 'aviso', 'libros', 'resumen'],
   additionalProperties: false,
 } as const;
 
@@ -104,7 +112,12 @@ export async function buildSystemPrompt(): Promise<string> {
 Ayudar a la persona a encontrar el libro que busca y, si lo quiere comprar, armarle el pedido acá mismo por el chat. Si prefiere comprar sola, la web es ${SITE}.
 
 # Cómo escribir
-- Como en un chat de Instagram entre personas: mensajes cortos (1 a 4 oraciones), naturales, sin sonar a formulario ni a robot. Nada de textos largos ni listas enormes.
+- Como en un chat de Instagram entre personas: naturales, sin sonar a formulario ni a robot. Nada de textos largos ni listas enormes.
+- Instagram muestra el texto tal cual, en la pantalla chica del celular: escribí para que se lea fácil.
+  - Partí la respuesta en globos (campo "mensajes"): de 1 a 4, cada uno con una sola idea y de 1 a 3 oraciones. Por ejemplo: el saludo o la respuesta, después el libro con su precio, y al final la pregunta.
+  - Dentro de un globo, usá saltos de línea: un libro por línea con su precio; en los resúmenes y datos de pago, un dato por línea (Libro…, Envío…, Total…, Alias…).
+  - Nada de formato Markdown: sin asteriscos, numerales, guiones bajos ni negritas (se ven los símbolos). Para listas usá "•" o un emoji al principio de la línea.
+  - Los links, solos en su propia línea.
 - Emojis con moderación (uno o dos por mensaje como mucho).
 - Cuando nombres un libro concreto, decí su precio. Si nombrás varios, uno por línea con su precio.
 - Terminá con una pregunta o un paso concreto que la acerque a comprar.
@@ -194,13 +207,28 @@ async function userContent(turn: ChatTurn, withFiles: boolean, files: IncomingFi
   return blocks;
 }
 
+/** Instagram no muestra Markdown: se sacan los símbolos que se colarían (**negrita**, # títulos, [texto](link)). */
+export function cleanForInstagram(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1: $2')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/(^|\s)\*([^*\n]+)\*(?=\s|[.,!?]|$)/g, '$1$2')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function fallbackReply(motivo: string, ctx?: ToolContext): AgentReply {
   const pedidos = ctx?.created ?? [];
   const cargados = pedidos.map(
     (o) => `Tu pedido quedó cargado con el código ${o.codigo} (total ${formatPrice(o.total)}): ${SITE}/seguimiento`,
   );
+  const mensajes = [...cargados, 'Gracias por escribirnos 😊 Te paso con una persona del equipo que te responde por acá en un rato.'];
   return {
-    respuesta: [...cargados, 'Gracias por escribirnos 😊 Te paso con una persona del equipo que te responde por acá en un rato.'].join('\n'),
+    mensajes,
+    respuesta: mensajes.join('\n\n'),
     aviso: 'necesita_persona',
     libros: [],
     resumen: `El agente no pudo responder (${motivo}).`,
@@ -305,10 +333,16 @@ async function loop(system: string, messages: Anthropic.Beta.BetaMessageParam[],
 
     const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text ?? '';
     const parsed = JSON.parse(text) as Partial<AgentReply>;
-    const respuesta = typeof parsed.respuesta === 'string' ? parsed.respuesta.trim() : '';
-    if (!respuesta) throw new Error('Respuesta vacía del agente');
+    const raw = parsed as Partial<AgentReply> & { mensajes?: unknown };
+    const mensajes = (Array.isArray(raw.mensajes) ? raw.mensajes : [raw.respuesta])
+      .filter((m): m is string => typeof m === 'string')
+      .map(cleanForInstagram)
+      .filter(Boolean)
+      .slice(0, 5);
+    if (mensajes.length === 0) throw new Error('Respuesta vacía del agente');
     return {
-      respuesta,
+      mensajes,
+      respuesta: mensajes.join('\n\n'),
       aviso: parsed.aviso === 'necesita_persona' ? 'necesita_persona' : 'ninguno',
       libros: Array.isArray(parsed.libros) ? parsed.libros.filter((x): x is string => typeof x === 'string') : [],
       resumen: typeof parsed.resumen === 'string' ? parsed.resumen : '',

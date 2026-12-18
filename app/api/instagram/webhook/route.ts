@@ -202,9 +202,17 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   const who = await usernameOf(customer);
   const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin, resumedAt: await getResumedAt(customer) });
   await setPending(customer, reply.respuesta);
-  console.info(`[instagram] Respuesta lista (${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
+  console.info(`[instagram] Respuesta lista (${reply.mensajes.length} mensaje/s, ${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
   const acc = await getAccount();
-  const { ids: sent, usedId } = await sendText(customer, reply.respuesta, [acc?.sendId, acc?.id, account, acc?.webhookId]);
+  // Un globo por mensaje, con una pausa corta entre uno y otro (como cuando escribe una persona).
+  const sent: string[] = [];
+  let usedId: string | null = null;
+  for (const [i, texto] of reply.mensajes.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1200));
+    const res = await sendText(customer, texto, [usedId, acc?.sendId, acc?.id, account, acc?.webhookId]);
+    sent.push(...res.ids);
+    usedId = res.usedId ?? usedId;
+  }
   if (usedId && acc?.sendId !== usedId) await setAccount({ ...((await getAccount()) ?? {}), sendId: usedId });
   await Promise.all(sent.map(markOwn));
   const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
