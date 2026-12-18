@@ -303,7 +303,7 @@ export async function agentReply(
               timeZone: 'America/Argentina/Cordoba',
               dateStyle: 'short',
               timeStyle: 'short',
-            })}: lo que el cliente pidió antes (incluido hablar con una persona) ya está resuelto. Seguí atendiendo normal.`,
+            })}: lo que el cliente pidió antes (incluido hablar con una persona) ya está resuelto. Seguí atendiendo normal. Si el último mensaje del cliente quedó sin respuesta, contestalo ahora (sin decirle que lo pasás con alguien).`,
           ]
         : []),
       estado ?? 'En este chat todavía no se armó ningún pedido.',

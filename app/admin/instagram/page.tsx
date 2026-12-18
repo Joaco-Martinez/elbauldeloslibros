@@ -19,6 +19,9 @@ export const dynamic = 'force-dynamic';
 
 const SHOWN = 30;
 
+/** Al reactivar un chat, el agente puede contestar el mensaje pendiente (tarda unos segundos). */
+export const maxDuration = 300;
+
 export default async function AdminInstagramPage({ searchParams }: { searchParams: Promise<{ conexion?: string }> }) {
   if (!adminEnabled() || !(await isAdmin())) {
     return (

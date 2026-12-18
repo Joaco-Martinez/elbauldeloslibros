@@ -1,13 +1,29 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { isAdmin } from '@/lib/adminAuth';
+import { replyIfPending } from '@/lib/instagram/responder';
 import { findAccounts, instagramConfigured, subscribeAccount } from '@/lib/instagram/graph';
 import { getAccount, pause, resolveNeedsPerson, setAccount, setAgentOff, setResumedAt, unpause } from '@/lib/instagram/store';
 
 /** Ids de Instagram (IGSID): solo números. */
 const CHAT_RE = /^\d{5,30}$/;
+
+async function siteOrigin(): Promise<string> {
+  const env = process.env.SITE_URL?.trim().replace(/\/$/, '');
+  if (env) return env;
+  const h = await headers();
+  return `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host')}`;
+}
+
+/** Si el cliente quedó esperando respuesta, el agente le contesta (después de responder al panel). */
+async function answerPending(chat: string) {
+  const origin = await siteOrigin();
+  after(() => replyIfPending(chat, origin));
+}
 
 function refresh(orderId?: string) {
   revalidatePath('/admin/instagram');
@@ -37,6 +53,7 @@ export async function resumeChat(form: FormData) {
   const chat = String(form.get('chat') ?? '');
   if (!CHAT_RE.test(chat)) return;
   await Promise.all([unpause(chat), setResumedAt(chat), resolveNeedsPerson(chat)]);
+  await answerPending(chat);
   refresh(String(form.get('pedido') ?? '') || undefined);
 }
 
@@ -76,6 +93,9 @@ export async function resolveChat(form: FormData) {
   const chat = String(form.get('chat') ?? '');
   if (!CHAT_RE.test(chat)) return;
   await resolveNeedsPerson(chat);
-  if (form.get('reactivar') !== '0') await Promise.all([unpause(chat), setResumedAt(chat)]);
+  if (form.get('reactivar') !== '0') {
+    await Promise.all([unpause(chat), setResumedAt(chat)]);
+    await answerPending(chat);
+  }
   refresh();
 }

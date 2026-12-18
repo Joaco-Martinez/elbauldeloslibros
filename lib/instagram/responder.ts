@@ -1,0 +1,123 @@
+import { agentReply } from './agent';
+import { getUsername, instagramConfigured, sendText } from './graph';
+import {
+  appendChat,
+  firstNotice,
+  getAccount,
+  getCachedUsername,
+  getChat,
+  getResumedAt,
+  isAgentOff,
+  isPaused,
+  markNeedsPerson,
+  markOwn,
+  pause,
+  setAccount,
+  setPending,
+  setUsername,
+} from './store';
+import { notifyShop } from '@/lib/notify';
+import { pushAdmin } from '@/lib/push';
+
+/** Arma la respuesta del agente para un chat, la manda por Instagram y avisa al equipo si hace falta. */
+
+export const pauseHours = () => Number(process.env.IG_PAUSA_HORAS) || 12;
+
+async function usernameOf(customer: string): Promise<string | null> {
+  const cached = await getCachedUsername(customer);
+  if (cached) return cached;
+  const fresh = await getUsername(customer);
+  if (fresh) await setUsername(customer, fresh);
+  return fresh;
+}
+
+export async function replyToChat(customer: string, origin: string, account?: string) {
+  const who = await usernameOf(customer);
+  const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin, resumedAt: await getResumedAt(customer) });
+  await setPending(customer, reply.respuesta);
+  console.info(`[instagram] Respuesta lista (${reply.mensajes.length} mensaje/s, ${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
+  const acc = await getAccount();
+  // Un globo por mensaje, con una pausa corta entre uno y otro (como cuando escribe una persona).
+  const sent: string[] = [];
+  let usedId: string | null = null;
+  for (const [i, texto] of reply.mensajes.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1200));
+    const res = await sendText(customer, texto, [usedId, acc?.sendId, acc?.id, account, acc?.webhookId]);
+    sent.push(...res.ids);
+    usedId = res.usedId ?? usedId;
+  }
+  if (usedId && acc?.sendId !== usedId) await setAccount({ ...((await getAccount()) ?? {}), sendId: usedId });
+  await Promise.all(sent.map(markOwn));
+  const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
+
+  if (reply.aviso === 'libro_sin_stock') {
+    // Piden un libro que no hay: aviso al equipo, pero el agente sigue atendiendo el chat (sin pausa).
+    if (!(await firstNotice(customer, reply.aviso))) return;
+    const name = who ?? `cliente ${customer}`;
+    const libros = reply.libros.length ? reply.libros.join(', ') : 'un libro que no está en stock';
+    await Promise.all([
+      notifyShop(
+        `Instagram: ${name} busca ${libros} (sin stock)`,
+        [
+          `${name} pidió ${libros} y hoy no está en stock. El agente le ofreció otros y sigue atendiendo el chat.`,
+          reply.resumen ? `Resumen: ${reply.resumen}` : '',
+          'Si lo podés conseguir, escribile desde Instagram: https://www.instagram.com/direct/inbox/',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      ),
+      pushAdmin({
+        title: `📚 Piden un libro sin stock`,
+        body: `${name}: ${libros}`,
+        url: '/admin/instagram',
+        tag: `ig-stock-${customer}`,
+      }),
+    ]);
+    return;
+  }
+  if (reply.aviso !== 'necesita_persona') return;
+  await Promise.all([
+    pause(customer, pauseHours(), 'pidió una persona'),
+    markNeedsPerson(customer, { resumen: reply.resumen, libros: reply.libros }),
+  ]);
+  if (!(await firstNotice(customer, reply.aviso))) return;
+
+  const name = who ?? `cliente ${customer}`;
+  const lines = [
+    `${name} necesita una persona. El agente le dijo que le escribís vos y no le va a contestar más en ese chat por ${pauseHours()} horas.`,
+    '',
+    reply.resumen ? `Resumen: ${reply.resumen}` : '',
+    reply.libros.length ? `Libros: ${reply.libros.join(', ')}` : '',
+    '',
+    'Últimos mensajes:',
+    ...chat.slice(-8).map((t) => `${t.role === 'user' ? 'Cliente' : 'Baúl'}: ${t.text}`),
+    '',
+    'Respondé desde Instagram: https://www.instagram.com/direct/inbox/',
+    `Cuando lo atiendas, marcalo en el panel ("Ya lo atendí"): ${origin}/admin/instagram#te-necesitan`,
+  ].filter((l, i, all) => l !== '' || all[i - 1] !== '');
+  await Promise.all([
+    notifyShop(`Instagram: ${name} necesita que le respondas vos`, lines.join('\n')),
+    pushAdmin({
+      title: `💬 ${name} necesita que le respondas`,
+      body: reply.resumen || 'Un cliente de Instagram pidió hablar con una persona.',
+      url: '/admin/instagram#te-necesitan',
+      tag: `ig-${customer}`,
+    }),
+  ]);
+}
+
+/**
+ * Al reactivar un chat desde el panel: si el último mensaje es del cliente y nadie le contestó,
+ * el agente le responde ahora (si no, recién contestaría cuando el cliente vuelva a escribir).
+ */
+export async function replyIfPending(customer: string, origin: string) {
+  if ((await isAgentOff()) || !instagramConfigured() || !process.env.ANTHROPIC_API_KEY?.trim()) return;
+  if (await isPaused(customer)) return;
+  const chat = await getChat(customer);
+  if (chat.at(-1)?.role !== 'user') return;
+  try {
+    await replyToChat(customer, origin);
+  } catch (err) {
+    console.error('[instagram] No se pudo contestar el mensaje pendiente al reactivar el chat', err);
+  }
+}
