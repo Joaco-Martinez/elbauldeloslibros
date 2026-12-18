@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { borrarVenta, cambiarCanalPedido, crearVenta } from '@/app/admin/numeros/actions';
+import { borrarVenta, cambiarCanalPedido, crearVenta, crearVentaMayorista } from '@/app/admin/numeros/actions';
 import { ConfirmButton } from '@/components/admin/ConfirmButton';
 import { FinForm } from '@/components/admin/finanzas/FinForm';
 import { LineasEditor } from '@/components/admin/finanzas/LineasEditor';
@@ -49,7 +49,7 @@ export default async function VentasPage({ searchParams }: Props) {
           <Campo label="Canal">
             <select name="canal" className={finInput} defaultValue="instagram">
               {Object.entries(CANALES)
-                .filter(([k]) => k !== 'directo')
+                .filter(([k]) => k !== 'directo' && k !== 'mayorista')
                 .map(([k, label]) => (
                   <option key={k} value={k}>
                     {label}
@@ -83,6 +83,42 @@ export default async function VentasPage({ searchParams }: Props) {
         </FinForm>
         <p className="mt-3 text-[12px] font-medium">
           El precio sugerido es el de transferencia; cambialo si cobraste otro. El envío que pagaste vos va en Gastos.
+        </p>
+      </details>
+
+      <details className="mt-4 rounded-card border-2 border-forest bg-cream p-5">
+        <summary className="cursor-pointer text-[15px] font-bold">+ Cargar una venta mayorista (despacha el proveedor)</summary>
+        <FinForm action={crearVentaMayorista} submit="Guardar venta mayorista" className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Campo label="Fecha">
+            <input name="fecha" type="date" defaultValue={hoy()} className={finInput} required />
+          </Campo>
+          <Campo label="Cantidad de libros">
+            <input name="cantidad" className={finInput} inputMode="numeric" placeholder="12" required />
+          </Campo>
+          <Campo label="Facturación ($)">
+            <input name="facturacion" className={finInput} inputMode="numeric" placeholder="88.820" required />
+          </Campo>
+          <Campo label="Tu ganancia ($)">
+            <input name="ganancia" className={finInput} inputMode="numeric" placeholder="13.500" required />
+          </Campo>
+          <Campo label="Cómo pagó">
+            <select name="pago" className={finInput} defaultValue="transferencia">
+              {Object.entries(PAGOS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Cliente (opcional)">
+            <input name="cliente" className={finInput} />
+          </Campo>
+          <Campo label="Notas (opcional)" className="sm:col-span-2">
+            <input name="notas" className={finInput} />
+          </Campo>
+        </FinForm>
+        <p className="mt-3 text-[12px] font-medium">
+          No toca tu stock: el costo se calcula como facturación menos ganancia y la venta aparece en el canal Mayorista.
         </p>
       </details>
 

@@ -119,6 +119,58 @@ export async function crearVenta(_p: FinState, f: FormData): Promise<FinState> {
   return { ok: true, message: `Venta cargada: ${venta.lineas.reduce((n, l) => n + l.qty, 0)} libro(s) por $ ${total.toLocaleString('es-AR')}.` };
 }
 
+/**
+ * Venta mayorista: el proveedor despacha desde su stock, así que no toca el stock propio.
+ * Se carga con la facturación y la ganancia; el costo es la diferencia.
+ * Para que los montos por unidad queden enteros, la última unidad absorbe el redondeo.
+ */
+export async function crearVentaMayorista(_p: FinState, f: FormData): Promise<FinState> {
+  if (!(await isAdmin())) return SESION;
+  const fecha = txt(f, 'fecha');
+  const pago = txt(f, 'pago');
+  const cantidad = Number(txt(f, 'cantidad'));
+  const facturacion = pesos(f, 'facturacion');
+  const ganancia = pesos(f, 'ganancia');
+  if (!YMD_RE.test(fecha)) return { error: 'Elegí la fecha.' };
+  if (!isPago(pago)) return { error: 'Elegí cómo pagó.' };
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 10_000) return { error: 'Revisá la cantidad de libros.' };
+  if (Number.isNaN(facturacion) || facturacion <= 0) return { error: 'Revisá la facturación.' };
+  if (Number.isNaN(ganancia) || ganancia < 0 || ganancia > facturacion) return { error: 'Revisá la ganancia.' };
+
+  const costo = facturacion - ganancia;
+  const title = 'Venta mayorista (despacha el proveedor)';
+  const precioU = Math.floor(facturacion / cantidad);
+  const costoU = Math.floor(costo / cantidad);
+  const lineas: LineaVenta[] = [];
+  if (cantidad > 1) lineas.push({ id: 'mayorista', title, qty: cantidad - 1, unitPrice: precioU, unitCost: costoU });
+  lineas.push({
+    id: 'mayorista',
+    title,
+    qty: 1,
+    unitPrice: facturacion - precioU * (cantidad - 1),
+    unitCost: costo - costoU * (cantidad - 1),
+  });
+
+  const venta = {
+    id: newId('V'),
+    fecha,
+    canal: 'mayorista' as const,
+    pago,
+    cliente: txt(f, 'cliente', 120) || undefined,
+    lineas,
+    envioCobrado: 0,
+    notas: txt(f, 'notas', 500) || undefined,
+    descontoStock: false,
+    createdAt: new Date().toISOString(),
+  };
+  await ventasStore.set(venta.id, venta);
+  refrescar();
+  return {
+    ok: true,
+    message: `Venta mayorista cargada: ${cantidad} libros, $ ${facturacion.toLocaleString('es-AR')} facturados, $ ${ganancia.toLocaleString('es-AR')} de ganancia.`,
+  };
+}
+
 export async function borrarVenta(f: FormData) {
   if (!(await isAdmin())) return;
   const id = txt(f, 'id');

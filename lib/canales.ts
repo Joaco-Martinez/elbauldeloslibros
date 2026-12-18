@@ -12,6 +12,7 @@ export const CANALES = {
   tiktok: 'TikTok',
   mercadolibre: 'Mercado Libre',
   presencial: 'En persona / feria',
+  mayorista: 'Mayorista',
   directo: 'Web directa',
   otro: 'Otro',
 } as const;
