@@ -209,3 +209,25 @@ export async function addChatOrder(id: string, orderId: string) {
   const list = [...(await chatOrders(id)).filter((o) => o !== orderId), orderId].slice(-10);
   await run([['SET', `ig:pedidos:${id}`, JSON.stringify(list), 'EX', 60 * DAY]]);
 }
+
+export interface ConnectedAccount {
+  id: string;
+  username?: string;
+  /** ISO: cuándo se suscribió desde el panel. */
+  subscribedAt?: string;
+}
+
+/** Cuenta de Instagram del Baúl (la que contesta). Se guarda desde el panel o desde los avisos de Meta. */
+export async function getAccount(): Promise<ConnectedAccount | null> {
+  const [raw] = await run([['GET', 'ig:cuenta']]);
+  if (typeof raw !== 'string') return null;
+  try {
+    return JSON.parse(raw) as ConnectedAccount;
+  } catch {
+    return null;
+  }
+}
+
+export async function setAccount(account: ConnectedAccount) {
+  await run([['SET', 'ig:cuenta', JSON.stringify(account)]]);
+}

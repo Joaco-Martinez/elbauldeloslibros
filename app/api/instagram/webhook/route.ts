@@ -5,6 +5,7 @@ import {
   appendChat,
   firstNotice,
   firstTime,
+  getAccount,
   getCachedUsername,
   getChat,
   getLatest,
@@ -16,6 +17,7 @@ import {
   pause,
   setLatest,
   setPending,
+  setAccount,
   setUsername,
   touchChat,
   type Attachment,
@@ -74,7 +76,10 @@ export async function POST(request: Request) {
   if (!validSignature(raw, request.headers.get('x-hub-signature-256'))) {
     return NextResponse.json({ error: 'Firma inválida' }, { status: 401 });
   }
-  let body: { object?: string; entry?: { id?: string; messaging?: MessagingEvent[] }[] };
+  let body: {
+    object?: string;
+    entry?: { id?: string; messaging?: MessagingEvent[]; changes?: { field?: string; value?: MessagingEvent }[] }[];
+  };
   try {
     body = JSON.parse(raw);
   } catch {
@@ -83,7 +88,13 @@ export async function POST(request: Request) {
   if (body.object !== 'instagram') return NextResponse.json({ ok: true });
 
   const origin = process.env.SITE_URL?.trim().replace(/\/$/, '') || new URL(request.url).origin;
-  const events = (body.entry ?? []).flatMap((e) => (e.messaging ?? []).map((m) => ({ account: e.id, event: m })));
+  // Instagram Login manda entry[].messaging[]; Unified / Facebook Login pueden mandar entry[].changes[] (field "messages").
+  const events = (body.entry ?? []).flatMap((e) => [
+    ...(e.messaging ?? []).map((m) => ({ account: e.id, event: m })),
+    ...(e.changes ?? [])
+      .filter((c) => c.field === 'messages' && c.value && typeof c.value === 'object')
+      .map((c) => ({ account: e.id, event: c.value as MessagingEvent })),
+  ]);
   // Meta quiere un 200 rápido: el trabajo sigue después de responder.
   after(async () => {
     for (const { account, event } of events) {
@@ -140,6 +151,8 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
 
   const customer = event.sender?.id;
   if (!customer || customer === account) return;
+  // La cuenta del Baúl: hace falta para contestar con Unified login. Se recuerda para el panel.
+  if (account && (await getAccount())?.id !== account) await setAccount({ id: account });
   if (!(await firstTime(mid))) return;
 
   const incoming = describe(msg);
@@ -162,7 +175,7 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   const who = await usernameOf(customer);
   const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin });
   await setPending(customer, reply.respuesta);
-  const sent = await sendText(customer, reply.respuesta);
+  const sent = await sendText(customer, reply.respuesta, account ?? (await getAccount())?.id);
   await Promise.all(sent.map(markOwn));
   const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
 

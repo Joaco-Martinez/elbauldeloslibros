@@ -7,19 +7,19 @@ import { PageHero } from '@/components/checkout/PageHero';
 import { WaveDivider } from '@/components/ui/WaveDivider';
 import { adminEnabled, isAdmin } from '@/lib/adminAuth';
 import { formatPrice } from '@/lib/formatPrice';
-import { instagramConfigured } from '@/lib/instagram/graph';
-import { chatOrders, getCachedUsername, getChat, isAgentOff, pauseReason, recentChats } from '@/lib/instagram/store';
+import { instagramConfigured, loginMode } from '@/lib/instagram/graph';
+import { chatOrders, getAccount, getCachedUsername, getChat, isAgentOff, pauseReason, recentChats } from '@/lib/instagram/store';
 import { formatDateTime, stepLabel } from '@/lib/orderStatus';
 import { orderStore } from '@/lib/orderStore';
 import type { Order } from '@/lib/orderTypes';
-import { setAgentSwitch } from './actions';
+import { connectAccount, setAgentSwitch } from './actions';
 
 export const metadata: Metadata = { title: 'Instagram', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 const SHOWN = 30;
 
-export default async function AdminInstagramPage() {
+export default async function AdminInstagramPage({ searchParams }: { searchParams: Promise<{ conexion?: string }> }) {
   if (!adminEnabled() || !(await isAdmin())) {
     return (
       <Shell>
@@ -29,6 +29,10 @@ export default async function AdminInstagramPage() {
   }
 
   const off = await isAgentOff();
+  const account = await getAccount();
+  const conexion = (await searchParams).conexion;
+  const conexionOk = conexion?.startsWith('ok:');
+  const conexionText = conexion?.replace(/^(ok|error):/, '');
   const forcedOff = process.env.IG_AGENTE_APAGADO === '1';
   const missing = [
     !instagramConfigured() && 'IG_ACCESS_TOKEN / IG_APP_SECRET',
@@ -64,6 +68,27 @@ export default async function AdminInstagramPage() {
           </form>
         )}
         {forcedOff && <p className="text-[13px] font-medium">Está apagado con IG_AGENTE_APAGADO=1 en las variables del sitio.</p>}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-card bg-beige px-5 py-4 text-[14px]">
+        <p className="font-bold">
+          {account
+            ? `Cuenta conectada: ${account.username ? '@' + account.username : account.id}${account.subscribedAt ? ` · suscripta el ${formatDateTime(account.subscribedAt)}` : ' · todavía no se tocó "Conectar la cuenta"'}`
+            : 'Todavía no hay una cuenta de Instagram conectada.'}{' '}
+          <span className="font-medium">(sistema de Meta: {loginMode() === 'unified' ? 'Unified login' : 'Instagram login'})</span>
+        </p>
+        {!missing.length && (
+          <form action={connectAccount}>
+            <button type="submit" className="btn h-10 bg-forest px-4 text-[13px] text-cream">
+              {account?.subscribedAt ? 'Volver a conectar' : 'Conectar la cuenta'}
+            </button>
+          </form>
+        )}
+        {conexionText && (
+          <p role="status" className={`w-full font-bold ${conexionOk ? 'text-forest' : 'text-brick'}`}>
+            {conexionOk ? '✓ ' : '⚠ '}
+            {conexionText}
+          </p>
+        )}
       </div>
       <p className="mt-3 text-[13px] font-medium">
         Si respondés vos desde Instagram, el agente se calla solo en ese chat por {Number(process.env.IG_PAUSA_HORAS) || 12} horas. Los

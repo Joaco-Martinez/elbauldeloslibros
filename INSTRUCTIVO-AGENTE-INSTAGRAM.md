@@ -26,21 +26,33 @@ Código: `app/api/instagram/webhook/route.ts` y `lib/instagram/` (las instruccio
 
 La cuenta de Instagram tiene que ser **profesional** (de empresa o de creador).
 
-1. Entrá a https://developers.facebook.com, iniciá sesión y tocá **Mis apps → Crear app**. Elegí el caso de uso **Administrar mensajes y contenido en Instagram**.
-2. Dentro de la app, abrí **Configuración de la API con inicio de sesión de Instagram**.
-3. **Generar tokens de acceso:** agregá la cuenta del Baúl, iniciá sesión con Instagram y copiá el token. En Vercel va como `IG_ACCESS_TOKEN`.
-4. **Secreto de la app de Instagram:** está en la misma pantalla. Copialo. En Vercel va como `IG_APP_SECRET`.
+Meta tiene dos sistemas. Las apps nuevas solo pueden usar el primero:
+
+- **Unified login** (el de las apps nuevas; es el que usa el bot por defecto). La app tiene que pertenecer a un **portfolio comercial** (Business). El token es de un "usuario del sistema" y no vence cada 60 días (el vencimiento se elige al crear la configuración: elegí "nunca" si te deja).
+- **Instagram login** (apps creadas antes con "API setup with Instagram login"). Si tu app es de ese tipo, agregá en Vercel `IG_LOGIN=instagram`. Ese token vence a los 60 días.
+
+### Con Unified login
+
+1. En https://developers.facebook.com → **Mis apps**, usá la app del Baúl (tiene que estar en el portfolio comercial) o creá una con el caso de uso **Administrar mensajes y contenido en Instagram**.
+2. **Roles de la app → Roles:** agregá la cuenta del Baúl como **tester de Instagram** (Meta lo pide antes de generar el token) y aceptá la invitación en Instagram: Configuración → Apps y sitios web → Invitaciones de tester.
+3. **Casos de uso → Personalizar → API setup with Unified login:** creá la configuración de inicio de sesión con los permisos de mensajes (`instagram_basic` e `instagram_manage_messages`), conectá la cuenta del Baúl y generá el token. En Vercel va como `IG_ACCESS_TOKEN`.
+4. **Configuración → Básica → Clave secreta de la app** (App Secret). En Vercel va como `IG_APP_SECRET`.
 5. Inventá una palabra cualquiera, por ejemplo `baul-2026-libros`. En Vercel va como `IG_VERIFY_TOKEN`.
-6. **Configurar webhooks:**
+6. En Vercel, las tres en **Production**, y **Redeploy**.
+7. En la pestaña de Unified login, **Configurar webhooks**:
    - URL de devolución de llamada: `https://www.elbauldeloslibros.com.ar/api/instagram/webhook`
    - Token de verificación: la palabra del paso 5.
-   - Tocá **Verificar y guardar** y suscribite al campo **messages**.
-7. En Vercel, hacé **Redeploy** para que tome las variables nuevas.
-8. En la app de Instagram del celular, andá a **Configuración → Mensajes y respuestas a historias → Herramientas conectadas** y activá **Permitir acceso a los mensajes**.
+   - **Verificar y guardar** y suscribí el campo **messages**.
+8. En el panel de la web, **Panel → Instagram → Conectar la cuenta**. Busca la cuenta del Baúl con el token, la suscribe a los mensajes y la deja anotada. Si da error, el mensaje dice qué falta.
+9. En la app de Instagram del celular (cuenta del Baúl): **Configuración → Mensajes y respuestas a historias → Herramientas conectadas → Permitir acceso a los mensajes**.
 
-Mientras la app de Meta esté en modo desarrollo, el agente solo funciona con las cuentas que tienen un rol en la app. La del Baúl ya lo tiene.
+### Con Instagram login (apps viejas)
 
-Si hace falta, Meta pide pasarla a modo publicado y revisar el permiso `instagram_business_manage_messages`.
+Igual que arriba, pero en la pestaña **API setup with Instagram login**: el token sale de "Generar tokens de acceso" y el secreto es el **Secreto de la app de Instagram** de esa misma pantalla. Agregá `IG_LOGIN=instagram` en Vercel.
+
+### Para que conteste a todos los clientes
+
+Mientras la app esté en modo desarrollo, el bot solo contesta a cuentas con rol en la app (testers). Para abrirlo a todos: completá en Configuración → Básica la política de privacidad (`https://www.elbauldeloslibros.com.ar/privacidad`), pedí en **Revisión de la app** el acceso avanzado al permiso de mensajes (`instagram_manage_messages` con Unified login) y pasá la app a **modo Publicado**.
 
 ## 3. Probarlo
 
@@ -48,7 +60,7 @@ Desde otra cuenta de Instagram, mandale un mensaje al Baúl, por ejemplo: "Hola,
 
 La respuesta tarda unos 10 a 20 segundos, porque espera por si el cliente manda varios mensajes seguidos.
 
-Si no responde, revisá en Vercel → **Logs** si aparecen líneas con `[instagram]`.
+Si no responde, revisá en Vercel → **Logs** si aparecen líneas con `[instagram]`. Un error `Meta 400` o `Meta 403` al contestar suele ser el token sin el permiso de mensajes, o la cuenta sin conectar (tocá **Conectar la cuenta** en el panel).
 
 ## Costos
 

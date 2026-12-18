@@ -2,14 +2,27 @@ import { createHmac } from 'node:crypto';
 import { safeEqual } from '@/lib/tokenCompare';
 
 /**
- * Instagram API (con inicio de sesión de Instagram): mandar mensajes y validar los avisos.
- * Variables: IG_ACCESS_TOKEN (token de la cuenta del Baúl), IG_APP_SECRET (secreto de la app de Meta),
- * IG_GRAPH_VERSION (opcional, por defecto v23.0).
+ * Conexión con Meta: mandar mensajes, validar los avisos y suscribir la cuenta del Baúl.
+ *
+ * Dos sistemas de Meta (variable IG_LOGIN):
+ * - "unified" (por defecto, el de las apps nuevas: "API setup with Unified login"): graph.facebook.com,
+ *   token de usuario del sistema del portfolio y el App Secret de Configuración → Básica.
+ * - "instagram" (apps viejas: "API setup with Instagram login"): graph.instagram.com, token de usuario
+ *   de Instagram (vence a los 60 días) y el secreto de la app de Instagram.
+ * Variables: IG_ACCESS_TOKEN, IG_APP_SECRET, IG_LOGIN (opcional), IG_ACCOUNT_ID (opcional: si falta, se toma
+ * del primer aviso de Meta o del botón "Conectar la cuenta" del panel), IG_GRAPH_VERSION (opcional, v27.0).
  */
 
-const graphBase = () => `https://graph.instagram.com/${process.env.IG_GRAPH_VERSION?.trim() || 'v23.0'}`;
+export type LoginMode = 'unified' | 'instagram';
 
-export const instagramConfigured = () => Boolean(process.env.IG_ACCESS_TOKEN?.trim() && process.env.IG_APP_SECRET?.trim());
+export const loginMode = (): LoginMode => (process.env.IG_LOGIN?.trim().toLowerCase() === 'instagram' ? 'instagram' : 'unified');
+
+const graphBase = () =>
+  `https://graph.${loginMode() === 'instagram' ? 'instagram' : 'facebook'}.com/${process.env.IG_GRAPH_VERSION?.trim() || 'v27.0'}`;
+
+const token = () => process.env.IG_ACCESS_TOKEN?.trim() || '';
+
+export const instagramConfigured = () => Boolean(token() && process.env.IG_APP_SECRET?.trim());
 
 /** Meta firma cada aviso con el secreto de la app (cabecera X-Hub-Signature-256). */
 export function validSignature(rawBody: string, header: string | null): boolean {
@@ -34,40 +47,72 @@ function split(text: string, max = 950): string[] {
   return parts;
 }
 
-/** Manda el texto y devuelve los ids de los mensajes enviados. */
-export async function sendText(recipientId: string, text: string): Promise<string[]> {
-  const token = process.env.IG_ACCESS_TOKEN?.trim();
-  if (!token) throw new Error('Falta IG_ACCESS_TOKEN');
+type GraphError = { error?: { message?: string; code?: number } };
+
+async function graph<T>(path: string, init?: { method?: 'GET' | 'POST'; json?: unknown; form?: Record<string, string> }): Promise<T> {
+  const t = token();
+  if (!t) throw new Error('Falta IG_ACCESS_TOKEN');
+  const headers: Record<string, string> = { Authorization: `Bearer ${t}` };
+  let body: string | undefined;
+  if (init?.json !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(init.json);
+  } else if (init?.form) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    body = new URLSearchParams(init.form).toString();
+  }
+  const res = await fetch(`${graphBase()}${path}`, { method: init?.method ?? 'GET', headers, body, cache: 'no-store' });
+  const data = (await res.json().catch(() => ({}))) as T & GraphError;
+  if (!res.ok || data.error) throw new Error(`Meta ${res.status}: ${data.error?.message ?? 'sin detalle'}`);
+  return data;
+}
+
+/**
+ * Manda el texto y devuelve los ids de los mensajes enviados.
+ * `accountId`: id de la cuenta profesional del Baúl (viene en cada aviso de Meta como entry.id).
+ */
+export async function sendText(recipientId: string, text: string, accountId?: string | null): Promise<string[]> {
+  // Unified login: /me es el usuario del sistema, no la cuenta de Instagram: hay que usar el id de la cuenta.
+  const account = accountId || process.env.IG_ACCOUNT_ID?.trim() || null;
+  if (loginMode() === 'unified' && !account) throw new Error('Falta el id de la cuenta de Instagram (IG_ACCOUNT_ID)');
+  const path = `/${account ? encodeURIComponent(account) : 'me'}/messages`;
   const ids: string[] = [];
   for (const part of split(text)) {
-    const res = await fetch(`${graphBase()}/me/messages`, {
+    const data = await graph<{ message_id?: string }>(path, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recipient: { id: recipientId }, message: { text: part } }),
-      cache: 'no-store',
+      json: { recipient: { id: recipientId }, message: { text: part } },
     });
-    const data = (await res.json().catch(() => ({}))) as { message_id?: string; error?: { message?: string } };
-    if (!res.ok) throw new Error(`Instagram ${res.status}: ${data.error?.message ?? 'sin detalle'}`);
     if (data.message_id) ids.push(data.message_id);
   }
   return ids;
 }
 
-/** Usuario de Instagram del cliente (para el mail). Si falla, null. */
+/** Usuario de Instagram del cliente (para el panel y los avisos). Si Meta no lo da, null: no es grave. */
 export async function getUsername(igsid: string): Promise<string | null> {
-  const token = process.env.IG_ACCESS_TOKEN?.trim();
-  if (!token) return null;
+  if (!token()) return null;
   try {
-    const res = await fetch(`${graphBase()}/${encodeURIComponent(igsid)}?fields=username,name`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { username?: string; name?: string };
+    const data = await graph<{ username?: string; name?: string }>(`/${encodeURIComponent(igsid)}?fields=username,name`);
     return data.username ? `@${data.username}` : (data.name ?? null);
   } catch {
     return null;
   }
+}
+
+/** Cuentas de Instagram a las que llega el token (para el botón "Conectar la cuenta" del panel). */
+export async function findAccounts(): Promise<{ id: string; username?: string }[]> {
+  if (loginMode() === 'instagram') {
+    const me = await graph<{ user_id?: string; id?: string; username?: string }>('/me?fields=user_id,username');
+    const id = me.user_id ?? me.id;
+    return id ? [{ id, username: me.username }] : [];
+  }
+  const res = await graph<{ data?: { id: string; username?: string }[] }>('/me/assigned_instagram_accounts?fields=id,username');
+  return res.data ?? [];
+}
+
+/** Suscribe la cuenta a los avisos de mensajes (sin esto, Meta no avisa los mensajes nuevos). */
+export async function subscribeAccount(accountId: string): Promise<void> {
+  const path = loginMode() === 'instagram' ? '/me/subscribed_apps' : `/${encodeURIComponent(accountId)}/subscribed_apps`;
+  await graph<{ success?: boolean }>(path, { method: 'POST', form: { subscribed_fields: 'messages' } });
 }
 
 export interface Downloaded {
