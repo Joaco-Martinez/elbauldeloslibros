@@ -13,6 +13,7 @@ import {
   isAgentOff,
   isOwn,
   isPaused,
+  markNeedsPerson,
   markOwn,
   pause,
   setLatest,
@@ -208,7 +209,10 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
 
   if (reply.aviso !== 'necesita_persona') return;
-  await pause(customer, pauseHours(), 'pidió una persona');
+  await Promise.all([
+    pause(customer, pauseHours(), 'pidió una persona'),
+    markNeedsPerson(customer, { resumen: reply.resumen, libros: reply.libros }),
+  ]);
   if (!(await firstNotice(customer, reply.aviso))) return;
 
   const name = who ?? `cliente ${customer}`;
@@ -222,14 +226,14 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
     ...chat.slice(-8).map((t) => `${t.role === 'user' ? 'Cliente' : 'Baúl'}: ${t.text}`),
     '',
     'Respondé desde Instagram: https://www.instagram.com/direct/inbox/',
-    `Pausar o reactivar el agente en ese chat: ${origin}/admin/instagram`,
+    `Cuando lo atiendas, marcalo en el panel ("Ya lo atendí"): ${origin}/admin/instagram#te-necesitan`,
   ].filter((l, i, all) => l !== '' || all[i - 1] !== '');
   await Promise.all([
     notifyShop(`Instagram: ${name} necesita que le respondas vos`, lines.join('\n')),
     pushAdmin({
       title: `💬 ${name} necesita que le respondas`,
       body: reply.resumen || 'Un cliente de Instagram pidió hablar con una persona.',
-      url: '/admin/instagram',
+      url: '/admin/instagram#te-necesitan',
       tag: `ig-${customer}`,
     }),
   ]);

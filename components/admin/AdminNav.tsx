@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { logout } from '@/app/admin/actions';
+import { needsPersonList } from '@/lib/instagram/store';
 import { vapidPublicKey } from '@/lib/push';
 import { chargePeriod, formatDay, getServiceStatus, owedCharges } from '@/lib/servicioWeb';
 import { PushToggle } from './PushToggle';
@@ -9,6 +10,8 @@ type Tab = 'numeros' | 'ventas' | 'gastos' | 'compras' | 'pedidos' | 'instagram'
 /** Menú del panel: Pedidos / Carritos / Libros / Secciones / Stock / … / Cerrar sesión, con el aviso de pago del servicio web. */
 export async function AdminNav({ current }: { current: Tab }) {
   const status = await getServiceStatus();
+  // Chats de Instagram que esperan a una persona (contador en la pestaña).
+  const waiting = await needsPersonList().then((l) => l.length).catch(() => 0);
   const owed = owedCharges(status);
   const tab = (key: Tab, label: string) => (
     <Link
@@ -25,7 +28,7 @@ export async function AdminNav({ current }: { current: Tab }) {
         <nav aria-label="Panel" className="flex flex-wrap gap-2">
           {tab('numeros', 'Números')}
           {tab('pedidos', 'Pedidos')}
-          {tab('instagram', 'Instagram')}
+          {tab('instagram', waiting > 0 ? `Instagram · ${waiting} te necesitan` : 'Instagram')}
           {tab('ventas', 'Libro de ventas')}
           {tab('gastos', 'Gastos')}
           {tab('compras', 'Compras')}

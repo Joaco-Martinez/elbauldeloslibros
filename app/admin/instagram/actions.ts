@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isAdmin } from '@/lib/adminAuth';
 import { findAccounts, instagramConfigured, subscribeAccount } from '@/lib/instagram/graph';
-import { getAccount, pause, setAccount, setAgentOff, unpause } from '@/lib/instagram/store';
+import { getAccount, pause, resolveNeedsPerson, setAccount, setAgentOff, unpause } from '@/lib/instagram/store';
 
 /** Ids de Instagram (IGSID): solo números. */
 const CHAT_RE = /^\d{5,30}$/;
@@ -68,4 +68,14 @@ export async function connectAccount() {
   }
   revalidatePath('/admin/instagram');
   redirect(`/admin/instagram?conexion=${encodeURIComponent(result)}`);
+}
+
+/** "Ya lo atendí": sale de "Te necesitan" y el agente vuelve a contestar en ese chat. */
+export async function resolveChat(form: FormData) {
+  if (!(await isAdmin())) return;
+  const chat = String(form.get('chat') ?? '');
+  if (!CHAT_RE.test(chat)) return;
+  await resolveNeedsPerson(chat);
+  if (form.get('reactivar') !== '0') await unpause(chat);
+  refresh();
 }

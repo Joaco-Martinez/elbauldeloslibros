@@ -8,11 +8,11 @@ import { WaveDivider } from '@/components/ui/WaveDivider';
 import { adminEnabled, isAdmin } from '@/lib/adminAuth';
 import { formatPrice } from '@/lib/formatPrice';
 import { instagramConfigured, loginMode } from '@/lib/instagram/graph';
-import { chatOrders, getAccount, getCachedUsername, getChat, isAgentOff, pauseReason, recentChats } from '@/lib/instagram/store';
+import { chatOrders, getAccount, getCachedUsername, getChat, isAgentOff, needsPersonList, pauseReason, recentChats } from '@/lib/instagram/store';
 import { formatDateTime, stepLabel } from '@/lib/orderStatus';
 import { orderStore } from '@/lib/orderStore';
 import type { Order } from '@/lib/orderTypes';
-import { connectAccount, setAgentSwitch } from './actions';
+import { connectAccount, resolveChat, setAgentSwitch } from './actions';
 
 export const metadata: Metadata = { title: 'Instagram', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -39,6 +39,13 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
     !process.env.ANTHROPIC_API_KEY?.trim() && 'ANTHROPIC_API_KEY',
   ].filter(Boolean);
 
+  const needs = await Promise.all(
+    (await needsPersonList()).map(async (n) => {
+      const [turns, user, paused] = await Promise.all([getChat(n.id), getCachedUsername(n.id), pauseReason(n.id)]);
+      return { ...n, user, paused, last: turns.slice(-3) };
+    }),
+  );
+
   const chats = await Promise.all(
     (await recentChats(SHOWN)).map(async ({ id, at }) => {
       const [turns, user, paused, orderIds] = await Promise.all([getChat(id), getCachedUsername(id), pauseReason(id), chatOrders(id)]);
@@ -50,6 +57,79 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
   return (
     <Shell>
       <AdminNav current="instagram" />
+
+      <section id="te-necesitan" aria-labelledby="te-necesitan-title" className="mb-10 scroll-mt-6">
+        <h2 id="te-necesitan-title" className="display t-category text-rust">
+          Te necesitan <span className="text-ink">({needs.length})</span>
+        </h2>
+        <p className="mt-2 text-[13px] font-medium">
+          Clientes que pidieron hablar con una persona (o que el agente no pudo resolver). El agente no les contesta mientras
+          estén en pausa. Escribiles desde Instagram (podés mover el chat a Principal) y, cuando termines, tocá &quot;Ya lo atendí&quot;.
+        </p>
+        {needs.length === 0 ? (
+          <p className="mt-4 rounded-card bg-beige px-5 py-4 text-[14px] font-medium">Nadie esperando. 🙌</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {needs.map((n) => (
+              <li key={n.id} className="space-y-3 rounded-card border-l-[6px] border-brick bg-beige px-4 py-4 md:px-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-[15px] font-bold">
+                    {n.user ?? `Cliente ${n.id.slice(-6)}`}
+                    {n.user?.startsWith('@') && (
+                      <a
+                        href={`https://www.instagram.com/${n.user.slice(1)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-2 text-[12px] font-bold underline underline-offset-2"
+                      >
+                        perfil ↗
+                      </a>
+                    )}
+                  </p>
+                  <p className="text-[12px] font-medium">Desde {formatDateTime(new Date(n.at).toISOString())}</p>
+                </div>
+                {n.resumen && <p className="text-[14px] font-bold">{n.resumen}</p>}
+                {n.libros.length > 0 && <p className="text-[13px] font-medium">Libros: {n.libros.join(', ')}</p>}
+                {n.last.length > 0 && (
+                  <div className="space-y-1 text-[13px]">
+                    {n.last.map((t, i) => (
+                      <p key={i} className="line-clamp-2">
+                        <span className="font-bold">{t.role === 'user' ? 'Cliente' : 'Baúl'}:</span> {t.text}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                <p className="text-[12px] font-bold">
+                  {n.paused ? `Agente en pausa (${n.paused})` : 'La pausa venció: el agente ya está contestando de nuevo en este chat.'}
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href="https://www.instagram.com/direct/inbox/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn h-10 border-[1.5px] border-ink px-4 text-[13px]"
+                  >
+                    Abrir Instagram ↗
+                  </a>
+                  <form action={resolveChat}>
+                    <input type="hidden" name="chat" value={n.id} />
+                    <button type="submit" className="btn h-10 bg-forest px-4 text-[13px] text-cream">
+                      Ya lo atendí · que el agente vuelva a contestar
+                    </button>
+                  </form>
+                  <form action={resolveChat}>
+                    <input type="hidden" name="chat" value={n.id} />
+                    <input type="hidden" name="reactivar" value="0" />
+                    <button type="submit" className="text-[13px] font-bold underline underline-offset-2">
+                      Ya lo atendí, pero sigo yo en este chat
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-card px-5 py-4 text-[14px] ${off || missing.length ? 'bg-mustard text-forest' : 'bg-forest text-cream'}`}>
         <p className="font-bold">

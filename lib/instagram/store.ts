@@ -12,6 +12,8 @@ import { upstashConfig, upstashPipeline } from '@/lib/upstash';
  * - ig:usuario:<id>  @usuario del cliente (para el panel y los avisos).
  * - ig:chats         chats con su último mensaje (lista del panel, sorted set).
  * - ig:apagado       interruptor general desde el panel (además de IG_AGENTE_APAGADO).
+ * - ig:necesitan     chats que pidieron una persona y nadie marcó como atendidos (sorted set).
+ * - ig:necesita:<id> qué quiere ese cliente (resumen del agente, 14 días).
  */
 
 export interface Attachment {
@@ -71,6 +73,10 @@ async function run(commands: (string | number)[][]): Promise<unknown[]> {
         z.set(String(args[1]), Number(args[0]));
         memoryZ.set(k, z);
         return 1;
+      }
+      case 'ZREM': {
+        const z = memoryZ.get(k);
+        return z?.delete(String(args[0])) ? 1 : 0;
       }
       case 'ZRANGE': {
         // Solo el uso de acá: ZRANGE key 0 n-1 REV WITHSCORES
@@ -235,4 +241,52 @@ export async function getAccount(): Promise<ConnectedAccount | null> {
 
 export async function setAccount(account: ConnectedAccount) {
   await run([['SET', 'ig:cuenta', JSON.stringify(account)]]);
+}
+
+export interface NeedsPerson {
+  id: string;
+  /** ms */
+  at: number;
+  resumen: string;
+  libros: string[];
+}
+
+/** El cliente pidió una persona (o el agente no pudo resolver): queda en "Te necesitan" del panel. */
+export async function markNeedsPerson(id: string, info: { resumen: string; libros: string[] }) {
+  const at = Date.now();
+  await run([
+    ['SET', `ig:necesita:${id}`, JSON.stringify({ ...info, at }), 'EX', 14 * DAY],
+    ['ZADD', 'ig:necesitan', at, id],
+  ]);
+}
+
+/** "Ya lo atendí": sale de la lista. */
+export async function resolveNeedsPerson(id: string) {
+  await run([
+    ['ZREM', 'ig:necesitan', id],
+    ['DEL', `ig:necesita:${id}`],
+  ]);
+}
+
+/** Chats que esperan a una persona, el más nuevo primero. */
+export async function needsPersonList(limit = 50): Promise<NeedsPerson[]> {
+  const [raw] = await run([['ZRANGE', 'ig:necesitan', 0, limit - 1, 'REV', 'WITHSCORES']]);
+  if (!Array.isArray(raw)) return [];
+  const out: NeedsPerson[] = [];
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    const id = String(raw[i]);
+    const [detail] = await run([['GET', `ig:necesita:${id}`]]);
+    if (typeof detail !== 'string') {
+      // Venció el detalle (14 días): se limpia de la lista.
+      await run([['ZREM', 'ig:necesitan', id]]);
+      continue;
+    }
+    try {
+      const d = JSON.parse(detail) as { resumen?: string; libros?: string[]; at?: number };
+      out.push({ id, at: d.at ?? Number(raw[i + 1]), resumen: d.resumen ?? '', libros: Array.isArray(d.libros) ? d.libros : [] });
+    } catch {
+      out.push({ id, at: Number(raw[i + 1]), resumen: '', libros: [] });
+    }
+  }
+  return out;
 }
