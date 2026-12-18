@@ -149,7 +149,7 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
     if (pending && msg.text?.trim() && pending.includes(msg.text.trim())) return; // eco del agente
     // Lo mandaste vos a mano: el agente se calla en ese chat.
     await pause(customer, pauseHours(), 'respuesta manual');
-    if (msg.text?.trim()) await appendChat(customer, { role: 'assistant', text: msg.text.trim(), at: Date.now() });
+    if (msg.text?.trim()) await appendChat(customer, { role: 'assistant', text: msg.text.trim(), at: Date.now(), manual: true });
     return;
   }
 

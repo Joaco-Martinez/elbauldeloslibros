@@ -16,6 +16,8 @@ import { claimFollowUp, getChat, isAgentOff, isPaused, lockFollowUpSweep, paused
 const HOUR = 60 * 60 * 1000;
 const VENTANA_HORAS = 23; // Instagram permite escribir hasta 24 h después del último mensaje del cliente.
 const MAX_POR_VUELTA = 10;
+/** Chats de antes de la repesca: no se tocan (no se sabía cuáles respondiste a mano). */
+const DESDE = Date.parse('2026-12-18T23:30:00Z');
 
 const horasDeEspera = () => Number(process.env.IG_REPESCA_HORAS) || 4;
 
@@ -48,7 +50,9 @@ export async function repescar(origin: string): Promise<ResultadoRepesca> {
     const last = chat.at(-1);
     if (last?.role !== 'assistant' || now - last.at < espera * HOUR) continue;
     const lastUser = chat.findLast((t) => t.role === 'user');
-    if (!lastUser || now - lastUser.at > VENTANA_HORAS * HOUR) continue;
+    if (!lastUser || lastUser.at < DESDE || now - lastUser.at > VENTANA_HORAS * HOUR) continue;
+    // Si respondiste vos a mano después del último mensaje del cliente, no se mete.
+    if (chat.slice(chat.lastIndexOf(lastUser)).some((t) => t.manual)) continue;
     // Interés concreto: el agente ya le pasó algún precio.
     if (!chat.some((t) => t.role === 'assistant' && t.text.includes('$'))) continue;
     if (!(await claimFollowUp(id, lastUser.at))) continue;

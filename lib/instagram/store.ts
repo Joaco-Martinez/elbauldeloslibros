@@ -31,6 +31,8 @@ export interface ChatTurn {
   at: number;
   /** Fotos o archivos que mandó el cliente en ese mensaje (links de Instagram: vencen en unos días). */
   attachments?: Attachment[];
+  /** Lo escribió una persona del equipo a mano desde Instagram (no el agente). */
+  manual?: boolean;
 }
 
 const DAY = 24 * 60 * 60;
