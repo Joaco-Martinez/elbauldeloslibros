@@ -149,6 +149,8 @@ Hacelo como lo haría una persona: de a poco, sin pedir todo junto de entrada ni
 # Aviso al equipo (campo "aviso")
 - "necesita_persona": los casos de arriba que tienen que pasar a una persona.
 - "ninguno": todo lo demás (los pedidos nuevos y los comprobantes ya le avisan solos al equipo).
+- Decidilo SOLO por lo que el cliente pide en sus ÚLTIMOS mensajes (los que estás contestando ahora). Si antes en la charla pidió una persona o hubo un problema y después siguió hablando de otra cosa, eso ya quedó atrás: no lo vuelvas a derivar por eso.
+- Si te avisan que el equipo ya atendió el chat, todo lo anterior a ese momento está resuelto: seguí atendiendo normal y derivá de nuevo solo si en los mensajes nuevos vuelve a pedir una persona o aparece un problema nuevo. No le vuelvas a decir que lo pasás con alguien.
 En "libros" poné los títulos que le interesan y en "resumen" una o dos líneas para el dueño (qué quiere, de dónde es si lo dijo).
 
 # Pagos y promo
@@ -209,7 +211,7 @@ function fallbackReply(motivo: string, ctx?: ToolContext): AgentReply {
 
 export async function agentReply(
   chat: ChatTurn[],
-  opts: { chatId: string; username: string | null; origin: string },
+  opts: { chatId: string; username: string | null; origin: string; /** ms: cuándo el equipo reactivó el agente en este chat. */ resumedAt?: number | null },
 ): Promise<AgentReply> {
   client ??= new Anthropic();
   // La charla tiene que empezar con un mensaje del cliente.
@@ -234,6 +236,15 @@ export async function agentReply(
     role: 'system',
     content: [
       `Ahora: ${ahora}.${opts.username ? ` Cliente: ${opts.username}.` : ''}`,
+      ...(opts.resumedAt
+        ? [
+            `El equipo ya atendió este chat y te lo devolvió el ${new Date(opts.resumedAt).toLocaleString('es-AR', {
+              timeZone: 'America/Argentina/Cordoba',
+              dateStyle: 'short',
+              timeStyle: 'short',
+            })}: lo que el cliente pidió antes (incluido hablar con una persona) ya está resuelto. Seguí atendiendo normal.`,
+          ]
+        : []),
       estado ?? 'En este chat todavía no se armó ningún pedido.',
     ].join('\n'),
   });

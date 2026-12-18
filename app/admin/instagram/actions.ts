@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isAdmin } from '@/lib/adminAuth';
 import { findAccounts, instagramConfigured, subscribeAccount } from '@/lib/instagram/graph';
-import { getAccount, pause, resolveNeedsPerson, setAccount, setAgentOff, unpause } from '@/lib/instagram/store';
+import { getAccount, pause, resolveNeedsPerson, setAccount, setAgentOff, setResumedAt, unpause } from '@/lib/instagram/store';
 
 /** Ids de Instagram (IGSID): solo números. */
 const CHAT_RE = /^\d{5,30}$/;
@@ -36,7 +36,7 @@ export async function resumeChat(form: FormData) {
   if (!(await isAdmin())) return;
   const chat = String(form.get('chat') ?? '');
   if (!CHAT_RE.test(chat)) return;
-  await unpause(chat);
+  await Promise.all([unpause(chat), setResumedAt(chat), resolveNeedsPerson(chat)]);
   refresh(String(form.get('pedido') ?? '') || undefined);
 }
 
@@ -76,6 +76,6 @@ export async function resolveChat(form: FormData) {
   const chat = String(form.get('chat') ?? '');
   if (!CHAT_RE.test(chat)) return;
   await resolveNeedsPerson(chat);
-  if (form.get('reactivar') !== '0') await unpause(chat);
+  if (form.get('reactivar') !== '0') await Promise.all([unpause(chat), setResumedAt(chat)]);
   refresh();
 }

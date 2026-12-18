@@ -290,3 +290,14 @@ export async function needsPersonList(limit = 50): Promise<NeedsPerson[]> {
   }
   return out;
 }
+
+/** El equipo reactivó el agente en este chat (para que no vuelva a derivar por lo ya resuelto). */
+export async function setResumedAt(id: string, at = Date.now()) {
+  await run([['SET', `ig:retomado:${id}`, String(at), 'EX', 30 * DAY]]);
+}
+
+export async function getResumedAt(id: string): Promise<number | null> {
+  const [raw] = await run([['GET', `ig:retomado:${id}`]]);
+  const n = Number(raw);
+  return raw !== null && raw !== undefined && Number.isFinite(n) ? n : null;
+}

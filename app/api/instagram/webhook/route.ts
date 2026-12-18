@@ -8,6 +8,7 @@ import {
   getAccount,
   getCachedUsername,
   getChat,
+  getResumedAt,
   getLatest,
   getPending,
   isAgentOff,
@@ -199,7 +200,7 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   if (await isPaused(customer)) return;
 
   const who = await usernameOf(customer);
-  const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin });
+  const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin, resumedAt: await getResumedAt(customer) });
   await setPending(customer, reply.respuesta);
   console.info(`[instagram] Respuesta lista (${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
   const acc = await getAccount();
