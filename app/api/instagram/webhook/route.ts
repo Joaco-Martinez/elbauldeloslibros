@@ -66,14 +66,20 @@ export async function GET(request: Request) {
     token &&
     safeEqual(url.searchParams.get('hub.verify_token') ?? '', token)
   ) {
+    console.info('[instagram] Webhook verificado por Meta');
     return new Response(url.searchParams.get('hub.challenge') ?? '', { status: 200 });
   }
+  console.warn('[instagram] Verificación del webhook rechazada (IG_VERIFY_TOKEN no coincide o falta)');
   return new Response('Forbidden', { status: 403 });
 }
 
 export async function POST(request: Request) {
   const raw = await request.text();
   if (!validSignature(raw, request.headers.get('x-hub-signature-256'))) {
+    // Casi siempre: IG_APP_SECRET no es el App Secret de la app que manda los avisos.
+    console.warn(
+      `[instagram] Aviso de Meta con firma inválida (${request.headers.get('x-hub-signature-256') ? 'revisá IG_APP_SECRET' : 'sin firma'})`,
+    );
     return NextResponse.json({ error: 'Firma inválida' }, { status: 401 });
   }
   let body: {
@@ -85,6 +91,17 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ ok: true });
   }
+  // Diagnóstico sin datos del cliente: qué tipo de aviso llegó.
+  console.info(
+    '[instagram] Aviso de Meta',
+    JSON.stringify({
+      object: body.object,
+      entries: (body.entry ?? []).map((e) => ({
+        messaging: e.messaging?.length ?? 0,
+        changes: (e.changes ?? []).map((c) => c.field),
+      })),
+    }),
+  );
   if (body.object !== 'instagram') return NextResponse.json({ ok: true });
 
   const origin = process.env.SITE_URL?.trim().replace(/\/$/, '') || new URL(request.url).origin;
@@ -165,8 +182,14 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   });
   await Promise.all([setLatest(customer, mid), touchChat(customer)]);
 
-  if ((await isAgentOff()) || !instagramConfigured() || !process.env.ANTHROPIC_API_KEY?.trim()) return;
-  if (await isPaused(customer)) return;
+  if ((await isAgentOff()) || !instagramConfigured() || !process.env.ANTHROPIC_API_KEY?.trim()) {
+    console.info('[instagram] Mensaje guardado sin contestar: el agente está apagado o faltan variables');
+    return;
+  }
+  if (await isPaused(customer)) {
+    console.info('[instagram] Mensaje guardado sin contestar: el chat está en pausa');
+    return;
+  }
 
   await new Promise((r) => setTimeout(r, DEBOUNCE_MS));
   if ((await getLatest(customer)) !== mid) return; // llegó otro mensaje: contesta ese
@@ -175,6 +198,7 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   const who = await usernameOf(customer);
   const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin });
   await setPending(customer, reply.respuesta);
+  console.info(`[instagram] Respuesta lista (${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
   const sent = await sendText(customer, reply.respuesta, account ?? (await getAccount())?.id);
   await Promise.all(sent.map(markOwn));
   const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
