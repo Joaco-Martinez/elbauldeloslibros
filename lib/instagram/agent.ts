@@ -13,13 +13,21 @@ import { TOOLS, chatOrdersSummary, runTool, type IncomingFile, type ToolContext 
  * El "cerebro" del agente de Instagram: arma las instrucciones con el catálogo real (precios y stock
  * de la web en este momento), le pasa las herramientas para calcular y crear pedidos, y le pide a Claude
  * la respuesta para el cliente.
- * Variables: ANTHROPIC_API_KEY (obligatoria), IG_AGENT_MODEL (opcional).
+ * Variables: ANTHROPIC_API_KEY (obligatoria), IG_AGENT_MODEL (opcional, por defecto claude-sonnet-5-5),
+ * IG_AGENT_EFFORT (opcional: low | medium | high, por defecto medium).
  */
 
 const SITE = (process.env.SITE_URL?.trim() || 'https://www.elbauldeloslibros.com.ar').replace(/\/$/, '');
 
 /** Vueltas máximas de herramientas por respuesta (calcular, crear, guardar…): de sobra para un pedido. */
 const MAX_STEPS = 8;
+
+type Effort = 'low' | 'medium' | 'high';
+/** IG_AGENT_EFFORT: low | medium | high (por defecto medium). */
+function effort(): Effort {
+  const v = process.env.IG_AGENT_EFFORT?.trim();
+  return v === 'low' || v === 'high' ? v : 'medium';
+}
 
 export type Aviso = 'ninguno' | 'libro_sin_stock' | 'necesita_persona';
 
@@ -323,19 +331,28 @@ export async function agentReply(
 
 async function loop(system: string, messages: Anthropic.Beta.BetaMessageParam[], ctx: ToolContext): Promise<AgentReply> {
   client ??= new Anthropic();
+  const uso = { llamadas: 0, entrada: 0, cacheLeida: 0, cacheEscrita: 0, salida: 0 };
+  const logUso = () => console.info('[instagram] Uso', JSON.stringify(uso));
   for (let step = 0; step < MAX_STEPS; step++) {
     const response = await client.beta.messages.create({
-      model: process.env.IG_AGENT_MODEL?.trim() || 'claude-opus-5-5',
+      model: process.env.IG_AGENT_MODEL?.trim() || 'claude-sonnet-5-5',
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: REPLY_SCHEMA } },
+      output_config: { effort: effort(), format: { type: 'json_schema', schema: REPLY_SCHEMA } },
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       tools: TOOLS,
       messages,
     });
 
+    uso.llamadas++;
+    uso.entrada += response.usage.input_tokens;
+    uso.cacheLeida += response.usage.cache_read_input_tokens ?? 0;
+    uso.cacheEscrita += response.usage.cache_creation_input_tokens ?? 0;
+    uso.salida += response.usage.output_tokens;
+
     if (response.stop_reason === 'refusal' || response.stop_reason === 'max_tokens') {
+      logUso();
       return fallbackReply(response.stop_reason, ctx);
     }
 
@@ -364,6 +381,7 @@ async function loop(system: string, messages: Anthropic.Beta.BetaMessageParam[],
       continue;
     }
 
+    logUso();
     const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text ?? '';
     const parsed = JSON.parse(text) as Partial<AgentReply>;
     const raw = parsed as Partial<AgentReply> & { mensajes?: unknown };
@@ -385,5 +403,6 @@ async function loop(system: string, messages: Anthropic.Beta.BetaMessageParam[],
       comprobantes: ctx.receipts,
     };
   }
+  logUso();
   return fallbackReply('demasiadas vueltas con las herramientas', ctx);
 }
