@@ -1,0 +1,18 @@
+# Repesca del agente de Instagram: cada hora le pide a la web que revise los chats
+# (lib/instagram/repesca.ts). Necesita el secreto CRON_SECRET del repo (el mismo valor que en Vercel).
+name: Repesca de Instagram
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+jobs:
+  repesca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Revisar chats
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "Falta el secreto CRON_SECRET: no se hace nada."; exit 0; fi
+          curl -fsS --max-time 300 -H "Authorization: Bearer $CRON_SECRET" https://www.elbauldeloslibros.com.ar/api/cron/repesca

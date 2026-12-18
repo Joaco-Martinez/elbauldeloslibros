@@ -14,6 +14,9 @@ import { upstashConfig, upstashPipeline } from '@/lib/upstash';
  * - ig:apagado       interruptor general desde el panel (además de IG_AGENTE_APAGADO).
  * - ig:necesitan     chats que pidieron una persona y nadie marcó como atendidos (sorted set).
  * - ig:necesita:<id> qué quiere ese cliente (resumen del agente, 14 días).
+ * - ig:pausado:<id>  el chat estuvo en pausa en las últimas 24 h (la repesca no le escribe).
+ * - ig:repescado:<id> último mensaje del cliente al que ya se le hizo repesca (7 días).
+ * - ig:repesca      candado: una revisión de repesca a la vez (10 min).
  */
 
 export interface Attachment {
@@ -118,7 +121,30 @@ export async function isPaused(id: string): Promise<boolean> {
 }
 
 export async function pause(id: string, hours: number, reason: string) {
-  await run([['SET', `ig:pausa:${id}`, reason, 'EX', Math.round(hours * 3600)]]);
+  await run([
+    ['SET', `ig:pausa:${id}`, reason, 'EX', Math.round(hours * 3600)],
+    ['SET', `ig:pausado:${id}`, '1', 'EX', Math.round(hours * 3600) + DAY],
+  ]);
+}
+
+/** El chat estuvo en pausa hace poco (respondiste vos, pidió una persona o lo pausaste desde el panel). */
+export async function pausedRecently(id: string): Promise<boolean> {
+  const [raw] = await run([['GET', `ig:pausado:${id}`]]);
+  return raw !== null && raw !== undefined;
+}
+
+/** Reserva la repesca de este silencio del cliente (true si todavía no se hizo). */
+export async function claimFollowUp(id: string, lastUserAt: number): Promise<boolean> {
+  const [raw] = await run([['GET', `ig:repescado:${id}`]]);
+  if (raw === String(lastUserAt)) return false;
+  await run([['SET', `ig:repescado:${id}`, String(lastUserAt), 'EX', 7 * DAY]]);
+  return true;
+}
+
+/** Candado para no correr dos revisiones de repesca a la vez (true si se pudo tomar). */
+export async function lockFollowUpSweep(seconds = 600): Promise<boolean> {
+  const [res] = await run([['SET', 'ig:repesca', '1', 'NX', 'EX', seconds]]);
+  return res === 'OK';
 }
 
 export async function markOwn(mid: string) {

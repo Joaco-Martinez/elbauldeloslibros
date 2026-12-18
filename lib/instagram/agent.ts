@@ -298,9 +298,31 @@ function fallbackReply(motivo: string, ctx?: ToolContext): AgentReply {
   };
 }
 
+const SIN_REPESCA = 'SIN_REPESCA';
+
+/** Nota para la repesca (va como mensaje aparte: el cliente no la escribió y no se guarda en el chat). */
+function repescaNote(horas: number) {
+  return [
+    `[Nota interna del sistema, NO es un mensaje del cliente: el cliente no contesta hace unas ${horas} horas.`,
+    'Decidí si corresponde mandarle UN mensaje de seguimiento (repesca).',
+    'Corresponde solo si hubo interés concreto y quedó en el aire: le pasaste el precio de un libro, le recomendaste libros y no dijo que no, le calculaste un envío, o quedó un pedido a medias o sin pagar.',
+    'NO corresponde si dijo que no o que no le interesa, si dijo que lo piensa y te avisa, si ya mandó el comprobante o el pedido está pagado, si la charla quedó cerrada (agradeció y se despidió), o si solo saludó y no mostró interés en ningún libro.',
+    'Si corresponde: un solo globo corto y amable, sin presión, que retome lo concreto (el libro, el envío o el pago) y termine con una pregunta fácil de contestar. Por ejemplo: "¿Pudiste ver Hábitos atómicos? Si querés te calculo el envío a tu ciudad". No saludes de nuevo, no repitas tu mensaje anterior, no digas que es un recordatorio ni que pasó tiempo, no ofrezcas descuentos y no uses herramientas.',
+    `Si no corresponde: respondé con un solo mensaje que diga exactamente ${SIN_REPESCA}.]`,
+  ].join('\n');
+}
+
 export async function agentReply(
   chat: ChatTurn[],
-  opts: { chatId: string; username: string | null; origin: string; /** ms: cuándo el equipo reactivó el agente en este chat. */ resumedAt?: number | null },
+  opts: {
+    chatId: string;
+    username: string | null;
+    origin: string;
+    /** ms: cuándo el equipo reactivó el agente en este chat. */
+    resumedAt?: number | null;
+    /** Repesca: el cliente dejó de contestar y el agente decide si le escribe una vez más. */
+    repesca?: { horas: number };
+  },
 ): Promise<AgentReply> {
   client ??= new Anthropic();
   // La charla tiene que empezar con un mensaje del cliente.
@@ -309,7 +331,7 @@ export async function agentReply(
   // Las fotos y PDF se le muestran solo de los mensajes nuevos (después de la última respuesta).
   const lastAssistant = turns.map((t) => t.role).lastIndexOf('assistant');
 
-  const ctx: ToolContext = { ...opts, files: [], created: [], receipts: [] };
+  const ctx: ToolContext = { chatId: opts.chatId, username: opts.username, origin: opts.origin, files: [], created: [], receipts: [] };
   const messages: Anthropic.Beta.BetaMessageParam[] = [];
   for (const [i, t] of turns.entries()) {
     messages.push(
@@ -318,6 +340,7 @@ export async function agentReply(
         : { role: 'assistant', content: t.text },
     );
   }
+  if (opts.repesca) messages.push({ role: 'user', content: repescaNote(opts.repesca.horas) });
   // Estado real de los pedidos de este chat (va al final, como mensaje del sistema: no rompe la caché).
   const estado = await chatOrdersSummary(opts.chatId, opts.origin);
   const ahora = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Cordoba', dateStyle: 'full', timeStyle: 'short' });
@@ -339,6 +362,13 @@ export async function agentReply(
   });
 
   const system = await buildSystemPrompt();
+  if (opts.repesca) {
+    const reply = await loop(system, messages, ctx);
+    // Repesca: un solo globo, sin avisos. SIN_REPESCA = no corresponde escribirle.
+    if (reply.respuesta.includes(SIN_REPESCA)) return { ...reply, mensajes: [], respuesta: '', aviso: 'ninguno' };
+    const mensajes = reply.mensajes.slice(0, 1);
+    return { ...reply, mensajes, respuesta: mensajes.join('\n\n'), aviso: 'ninguno' };
+  }
   try {
     return await loop(system, messages, ctx);
   } catch (err) {

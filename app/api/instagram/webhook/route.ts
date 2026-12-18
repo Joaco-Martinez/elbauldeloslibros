@@ -1,5 +1,6 @@
 import { after, NextResponse } from 'next/server';
 import { pauseHours, replyToChat } from '@/lib/instagram/responder';
+import { repescar } from '@/lib/instagram/repesca';
 import { instagramConfigured, validSignature } from '@/lib/instagram/graph';
 import {
   appendChat,
@@ -112,6 +113,8 @@ export async function POST(request: Request) {
         console.error('[instagram] Error procesando un mensaje', err);
       }
     }
+    // De paso: repesca de los chats que quedaron en silencio (como mucho una revisión cada 10 min).
+    await repescar(origin).catch((err) => console.error('[instagram] Falló la revisión de repesca', err));
   });
   return NextResponse.json({ ok: true });
 }

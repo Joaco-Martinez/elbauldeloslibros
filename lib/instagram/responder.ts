@@ -31,16 +31,14 @@ async function usernameOf(customer: string): Promise<string | null> {
   return fresh;
 }
 
-export async function replyToChat(customer: string, origin: string, account?: string) {
-  const who = await usernameOf(customer);
-  const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin, resumedAt: await getResumedAt(customer) });
-  await setPending(customer, reply.respuesta);
-  console.info(`[instagram] Respuesta lista (${reply.mensajes.length} mensaje/s, ${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
+/** Manda los globos por Instagram (con una pausa corta entre uno y otro, como una persona) y los guarda en el chat. */
+async function sendBubbles(customer: string, mensajes: string[], account?: string) {
+  const respuesta = mensajes.join('\n\n');
+  await setPending(customer, respuesta);
   const acc = await getAccount();
-  // Un globo por mensaje, con una pausa corta entre uno y otro (como cuando escribe una persona).
   const sent: string[] = [];
   let usedId: string | null = null;
-  for (const [i, texto] of reply.mensajes.entries()) {
+  for (const [i, texto] of mensajes.entries()) {
     if (i > 0) await new Promise((r) => setTimeout(r, 1200));
     const res = await sendText(customer, texto, [usedId, acc?.sendId, acc?.id, account, acc?.webhookId]);
     sent.push(...res.ids);
@@ -48,7 +46,30 @@ export async function replyToChat(customer: string, origin: string, account?: st
   }
   if (usedId && acc?.sendId !== usedId) await setAccount({ ...((await getAccount()) ?? {}), sendId: usedId });
   await Promise.all(sent.map(markOwn));
-  const chat = await appendChat(customer, { role: 'assistant', text: reply.respuesta, at: Date.now() });
+  return appendChat(customer, { role: 'assistant', text: respuesta, at: Date.now() });
+}
+
+/** Repesca: el agente decide si le escribe una vez más a un cliente que dejó de contestar. true si le escribió. */
+export async function followUpChat(customer: string, origin: string, horas: number): Promise<boolean> {
+  const who = await usernameOf(customer);
+  const reply = await agentReply(await getChat(customer), {
+    chatId: customer,
+    username: who,
+    origin,
+    resumedAt: await getResumedAt(customer),
+    repesca: { horas },
+  });
+  if (!reply.mensajes.length) return false;
+  await sendBubbles(customer, reply.mensajes);
+  console.info(`[instagram] Repesca enviada (${reply.respuesta.length} caracteres)`);
+  return true;
+}
+
+export async function replyToChat(customer: string, origin: string, account?: string) {
+  const who = await usernameOf(customer);
+  const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin, resumedAt: await getResumedAt(customer) });
+  console.info(`[instagram] Respuesta lista (${reply.mensajes.length} mensaje/s, ${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
+  const chat = await sendBubbles(customer, reply.mensajes, account);
 
   if (reply.aviso === 'libro_sin_stock') {
     // Piden un libro que no hay: aviso al equipo, pero el agente sigue atendiendo el chat (sin pausa).
