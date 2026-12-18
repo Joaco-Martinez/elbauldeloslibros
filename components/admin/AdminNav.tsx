@@ -70,7 +70,7 @@ export async function AdminNav({ current }: { current: Tab }) {
           {grupos.map((g) => (
             <div key={g.titulo} className="flex flex-col gap-1 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3">
               <span className="w-24 shrink-0 px-1 text-[11px] font-bold uppercase tracking-[0.08em] text-leather">{g.titulo}</span>
-              <div className="-mx-1 flex gap-1 overflow-x-auto px-1 sm:flex-wrap sm:overflow-visible">
+              <div className="flex flex-wrap gap-1">
                 {g.tabs.map(([key, label, alert]) => tab(key, label, alert))}
               </div>
             </div>
