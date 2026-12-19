@@ -57,6 +57,8 @@ export interface Venta {
   /** Algún costo es estimado (precio / 1,7) porque no estaba cargado. */
   costoEstimado: boolean;
   href: string;
+  /** Venta a mano cuyo cliente ya dejó su opinión. */
+  opinada?: boolean;
 }
 
 const VENDIDO = new Set(['pago_confirmado', 'preparando', 'enviado', 'entregado']);
@@ -148,6 +150,7 @@ export async function cargarDatos(): Promise<Datos> {
       comision: v.pago === 'mercadopago' ? Math.round((total * ajustes.comisionMP) / 100) : 0,
       costoEstimado: false,
       href: `/admin/ventas#${v.id}`,
+      opinada: Boolean(v.reviewedAt),
     });
   }
   ventas.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));

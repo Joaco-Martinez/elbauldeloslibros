@@ -1,5 +1,6 @@
 'use server';
 
+import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { fullTitle, getBook } from '@/data/books';
 import { isAdmin } from '@/lib/adminAuth';
@@ -21,6 +22,7 @@ import {
   type LineaVenta,
 } from '@/lib/finanzas/datos';
 import { orderStore } from '@/lib/orderStore';
+import { absoluteUrl } from '@/lib/seo';
 import { adjustStock } from '@/lib/stock';
 
 export interface FinState {
@@ -169,6 +171,24 @@ export async function crearVentaMayorista(_p: FinState, f: FormData): Promise<Fi
     ok: true,
     message: `Venta mayorista cargada: ${cantidad} libros, $ ${facturacion.toLocaleString('es-AR')} facturados, $ ${ganancia.toLocaleString('es-AR')} de ganancia.`,
   };
+}
+
+/**
+ * Link privado para que el cliente de una venta cargada a mano (Facebook, Instagram, WhatsApp…) deje su opinión.
+ * La clave se crea la primera vez y después es siempre la misma. Las mayoristas no tienen link.
+ */
+export async function linkOpinionVenta(id: string): Promise<{ url?: string; error?: string }> {
+  if (!(await isAdmin())) return SESION;
+  const venta = await ventasStore.get(String(id).slice(0, 60));
+  if (!venta) return { error: 'No encontré esa venta.' };
+  if (venta.canal === 'mayorista') return { error: 'Las ventas mayoristas no tienen link de opinión.' };
+  if (venta.reviewedAt) return { error: 'Este cliente ya dejó su opinión.' };
+  let token = venta.opinionToken;
+  if (!token) {
+    token = randomBytes(18).toString('base64url');
+    await ventasStore.set(venta.id, { ...venta, opinionToken: token });
+  }
+  return { url: absoluteUrl(`/opinion/venta/${encodeURIComponent(venta.id)}?t=${token}`) };
 }
 
 export async function borrarVenta(f: FormData) {

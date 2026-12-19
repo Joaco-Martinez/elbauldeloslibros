@@ -44,6 +44,10 @@ export interface VentaManual {
   /** Si al cargarla se restaron las unidades del stock (se devuelven al borrarla). */
   descontoStock: boolean;
   createdAt: string;
+  /** Clave del link privado para que el cliente deje su opinión (se crea al copiar el link). */
+  opinionToken?: string;
+  /** Cuándo dejó su opinión (el link deja de funcionar). */
+  reviewedAt?: string;
 }
 
 export const ventasStore = hashStore<VentaManual>('ventas');

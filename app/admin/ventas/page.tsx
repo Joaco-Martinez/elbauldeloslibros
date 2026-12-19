@@ -4,6 +4,7 @@ import { borrarVenta, cambiarCanalPedido, crearVenta, crearVentaMayorista } from
 import { ConfirmButton } from '@/components/admin/ConfirmButton';
 import { FinForm } from '@/components/admin/finanzas/FinForm';
 import { LineasEditor } from '@/components/admin/finanzas/LineasEditor';
+import { LinkOpinion } from '@/components/admin/finanzas/LinkOpinion';
 import { FinShell } from '@/components/admin/finanzas/Shell';
 import { $, Campo, fechaCorta, finInput, tabla, Vacio } from '@/components/admin/finanzas/ui';
 import { books, fullTitle } from '@/data/books';
@@ -175,6 +176,13 @@ export default async function VentasPage({ searchParams }: Props) {
                       <span className="font-bold">A mano</span>
                     )}
                     <span className="block text-[12px]">{v.cliente}</span>
+                    {v.fuente === 'manual' &&
+                      v.canal !== 'mayorista' &&
+                      (v.opinada ? (
+                        <span className="mt-2 block text-[12px] font-bold text-forest">✓ Ya opinó</span>
+                      ) : (
+                        <LinkOpinion ventaId={v.id} />
+                      ))}
                   </td>
                   <td>
                     {v.fuente === 'web' ? (

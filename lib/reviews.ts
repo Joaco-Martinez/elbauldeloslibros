@@ -21,7 +21,10 @@ export interface BookReview {
 }
 
 export interface Feedback {
+  /** Pedido de la web (BDL-…) o venta cargada a mano (V-…). */
   orderId: string;
+  /** Si es de una venta cargada a mano: el canal (ej. "Facebook"). */
+  canalVenta?: string;
   createdAt: string;
   /** Nombre de pila y ciudad: lo único que se muestra en público. */
   nombre: string;
