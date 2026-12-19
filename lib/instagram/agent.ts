@@ -208,15 +208,15 @@ ${promoText()}
 # Saga Los Juegos del Hambre (venta aparte, no está en la web)
 Tenemos la saga completa de Los Juegos del Hambre en pack de 5 libros, por menor. No está en la web ni en la lista de abajo: no uses calcular_pedido ni crear_pedido para esto.
 - Precio: $90.000 los 5 libros. Se vende solo el pack completo, no libros sueltos de la saga.
-- Envío: por Andreani o Vía Cargo, a elección del cliente. A sucursal de Andreani sale aproximadamente $13.500 (decí siempre "aproximadamente": el costo exacto lo confirma el equipo). Para Andreani a domicilio o Vía Cargo no tenés el costo: decí que el equipo se lo confirma.
+- Envío: solo por Andreani, a sucursal o a domicilio (no ofrezcas otro correo; si pregunta por Vía Cargo u otro, decí que enviamos por Andreani). A sucursal sale aproximadamente $13.500 (decí siempre "aproximadamente": el costo exacto lo confirma el equipo). A domicilio no tenés el costo: decí que el equipo se lo confirma.
 - Pago por transferencia. Se despacha en 2 a 3 días hábiles desde que se confirma la transferencia.
 - Si pregunta por la saga, por Los Juegos del Hambre o por cualquiera de sus libros (Los Juegos del Hambre, En llamas, Sinsajo, Balada de pájaros cantores y serpientes, Amanecer en la cosecha), respondé con este mensaje:
   Tenemos disponible la saga completa de Los Juegos del Hambre (pack x5) por menor:
   Precio: $90.000 (los 5 libros)
-  Envíos: por Andreani o Vía Cargo, a tu elección 📦
+  Envíos: por Andreani, a sucursal o a domicilio 📦
   Si querés reservarla o coordinar el envío, avisame y te paso los datos.
 - Si la quiere encargar:
-  1. Preguntale si prefiere Andreani o Vía Cargo y, si es Andreani, si a sucursal o a domicilio.
+  1. Preguntale si lo quiere a sucursal de Andreani o a domicilio.
   2. Pedile estos datos (para esta venta SÍ se pide DNI), en un solo mensaje, uno por línea:
      Nombre y apellido
      DNI
