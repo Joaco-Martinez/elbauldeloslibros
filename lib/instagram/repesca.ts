@@ -3,7 +3,7 @@ import { instagramConfigured } from './graph';
 import { claimFollowUp, getChat, isAgentOff, isPaused, lockFollowUpSweep, pausedRecently, recentChats } from './store';
 
 /**
- * Repesca: si un cliente mostró interés (le pasamos precio, recomendaciones o quedó un pedido a medias)
+ * Repesca: si un cliente mostró interés (le pasamos precio, recomendaciones, el catálogo o quedó un pedido a medias)
  * y dejó de contestar, el agente le escribe UNA vez más.
  * - Espera IG_REPESCA_HORAS (4 h por defecto) desde el último mensaje del agente.
  * - Solo dentro de las 24 h desde el último mensaje del cliente (después Instagram no deja escribirle).
@@ -53,8 +53,8 @@ export async function repescar(origin: string): Promise<ResultadoRepesca> {
     if (!lastUser || lastUser.at < DESDE || now - lastUser.at > VENTANA_HORAS * HOUR) continue;
     // Si respondiste vos a mano después del último mensaje del cliente, no se mete.
     if (chat.slice(chat.lastIndexOf(lastUser)).some((t) => t.manual)) continue;
-    // Interés concreto: el agente ya le pasó algún precio.
-    if (!chat.some((t) => t.role === 'assistant' && t.text.includes('$'))) continue;
+    // Algo concreto en el aire: el agente ya le pasó algún precio o el link al catálogo.
+    if (!chat.some((t) => t.role === 'assistant' && (t.text.includes('$') || t.text.includes('/catalogo')))) continue;
     if (!(await claimFollowUp(id, lastUser.at))) continue;
     res.candidatos++;
     try {

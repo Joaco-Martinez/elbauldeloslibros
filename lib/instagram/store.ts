@@ -15,7 +15,7 @@ import { upstashConfig, upstashPipeline } from '@/lib/upstash';
  * - ig:necesitan     chats que pidieron una persona y nadie marcó como atendidos (sorted set).
  * - ig:necesita:<id> qué quiere ese cliente (resumen del agente, 14 días).
  * - ig:pausado:<id>  el chat estuvo en pausa en las últimas 24 h (la repesca no le escribe).
- * - ig:repescado:<id> último mensaje del cliente al que ya se le hizo repesca (7 días).
+ * - ig:repescado2:<id> último mensaje del cliente al que ya se le hizo repesca (7 días).
  * - ig:repesca      candado: una revisión de repesca a la vez (10 min).
  */
 
@@ -137,9 +137,9 @@ export async function pausedRecently(id: string): Promise<boolean> {
 
 /** Reserva la repesca de este silencio del cliente (true si todavía no se hizo). */
 export async function claimFollowUp(id: string, lastUserAt: number): Promise<boolean> {
-  const [raw] = await run([['GET', `ig:repescado:${id}`]]);
+  const [raw] = await run([['GET', `ig:repescado2:${id}`]]);
   if (raw === String(lastUserAt)) return false;
-  await run([['SET', `ig:repescado:${id}`, String(lastUserAt), 'EX', 7 * DAY]]);
+  await run([['SET', `ig:repescado2:${id}`, String(lastUserAt), 'EX', 7 * DAY]]);
   return true;
 }
 

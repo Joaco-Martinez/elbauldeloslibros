@@ -318,8 +318,9 @@ function repescaNote(horas: number) {
   return [
     `[Nota interna del sistema, NO es un mensaje del cliente: el cliente no contesta hace unas ${horas} horas.`,
     'Decidí si corresponde mandarle UN mensaje de seguimiento (repesca).',
-    'Corresponde solo si hubo interés concreto y quedó en el aire: le pasaste el precio de un libro, le recomendaste libros y no dijo que no, le calculaste un envío, o quedó un pedido a medias o sin pagar.',
-    'NO corresponde si dijo que no o que no le interesa, si dijo que lo piensa y te avisa, si ya mandó el comprobante o el pedido está pagado, si la charla quedó cerrada (agradeció y se despidió), o si solo saludó y no mostró interés en ningún libro.',
+    'Corresponde si quedó algo en el aire: le pasaste el precio de un libro, le recomendaste libros y no dijo que no, le calculaste un envío, quedó un pedido a medias o sin pagar, o le mandaste el link al catálogo (por ejemplo después de "hola" o "quiero más información") y no volvió a contestar.',
+    'Si solo le mandaste el catálogo: preguntale si pudo verlo y ofrecé recomendarle algo según lo que le guste leer. Podés sumar, en la misma oración, que también está la saga completa de Los Juegos del Hambre. Por ejemplo: "¿Pudiste ver el catálogo? Si me contás qué te gusta leer te recomiendo algo (también tenemos la saga de Los Juegos del Hambre)". No le mandes de nuevo el link.',
+    'NO corresponde si dijo que no o que no le interesa, si dijo que lo piensa y te avisa, si ya mandó el comprobante o el pedido está pagado, o si la charla quedó cerrada (agradeció y se despidió).',
     'Si corresponde: un solo globo corto y amable, sin presión, que retome lo concreto (el libro, el envío o el pago) y termine con una pregunta fácil de contestar. Por ejemplo: "¿Pudiste ver Hábitos atómicos? Si querés te calculo el envío a tu ciudad". No saludes de nuevo, no repitas tu mensaje anterior, no digas que es un recordatorio ni que pasó tiempo, no ofrezcas descuentos y no uses herramientas.',
     `Si no corresponde: respondé con un solo mensaje que diga exactamente ${SIN_REPESCA}.]`,
   ].join('\n');
