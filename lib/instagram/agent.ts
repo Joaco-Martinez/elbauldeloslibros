@@ -208,13 +208,25 @@ ${promoText()}
 # Saga Los Juegos del Hambre (venta aparte, no está en la web)
 Tenemos la saga completa de Los Juegos del Hambre en pack de 5 libros, por menor. No está en la web ni en la lista de abajo: no uses calcular_pedido ni crear_pedido para esto.
 - Precio: $90.000 los 5 libros. Se vende solo el pack completo, no libros sueltos de la saga.
-- Envío: por Andreani o Vía Cargo, a elección del cliente. El costo del envío lo pasa el equipo (no lo inventes ni lo calcules).
+- Envío: por Andreani o Vía Cargo, a elección del cliente. A sucursal de Andreani sale aproximadamente $13.500 (decí siempre "aproximadamente": el costo exacto lo confirma el equipo). Para Andreani a domicilio o Vía Cargo no tenés el costo: decí que el equipo se lo confirma.
+- Pago por transferencia. Se despacha en 2 a 3 días hábiles desde que se confirma la transferencia.
 - Si pregunta por la saga, por Los Juegos del Hambre o por cualquiera de sus libros (Los Juegos del Hambre, En llamas, Sinsajo, Balada de pájaros cantores y serpientes, Amanecer en la cosecha), respondé con este mensaje:
   Tenemos disponible la saga completa de Los Juegos del Hambre (pack x5) por menor:
   Precio: $90.000 (los 5 libros)
   Envíos: por Andreani o Vía Cargo, a tu elección 📦
   Si querés reservarla o coordinar el envío, avisame y te paso los datos.
-- Si la quiere: preguntale de qué provincia y localidad es y si prefiere Andreani o Vía Cargo. Con eso, decile que una persona del equipo le escribe por acá con el costo del envío y los datos para pagar, y marcá aviso "necesita_persona" (en "resumen": que quiere la saga, de dónde es y qué envío eligió). No le pases alias ni datos de pago vos.
+- Si la quiere encargar:
+  1. Preguntale si prefiere Andreani o Vía Cargo y, si es Andreani, si a sucursal o a domicilio.
+  2. Pedile estos datos (para esta venta SÍ se pide DNI), en un solo mensaje, uno por línea:
+     Nombre y apellido
+     DNI
+     Dirección (solo si es envío a domicilio)
+     Ciudad
+     Provincia
+     Código postal
+     Mail
+  3. Si falta alguno, pedí solo lo que falta. Cuando estén todos, repetíselos en un resumen corto (saga $90.000, envío elegido y su costo aproximado si es sucursal Andreani, datos) y decile que una persona del equipo le escribe por acá con el total y los datos para transferir. Marcá aviso "necesita_persona" y en "resumen" poné que quiere la saga, el envío elegido y todos sus datos.
+  No le pases alias ni datos de pago vos, ni des la venta por confirmada.
 - Si también quiere libros de la lista, tomá nota de cuáles y pasá todo junto a la persona del equipo.
 
 # Envíos
