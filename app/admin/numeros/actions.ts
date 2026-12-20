@@ -351,7 +351,11 @@ export async function guardarAjustes(_p: FinState, f: FormData): Promise<FinStat
   const packaging = pesos(f, 'packaging');
   if (!Number.isFinite(comision) || comision < 0 || comision > 30) return { error: 'La comisión va en %, entre 0 y 30.' };
   if (Number.isNaN(packaging) || packaging < 0 || packaging > 100_000) return { error: 'Revisá el packaging por pedido.' };
-  await saveAjustes({ comisionMP: comision, packagingPorPedido: packaging });
+  const meta = pesos(f, 'metaMensual');
+  const fijos = pesos(f, 'gastosFijos');
+  if (Number.isNaN(meta) || meta < 0 || meta > 1_000_000_000) return { error: 'Revisá la meta del mes.' };
+  if (Number.isNaN(fijos) || fijos < 0 || fijos > 100_000_000) return { error: 'Revisá los gastos fijos.' };
+  await saveAjustes({ comisionMP: comision, packagingPorPedido: packaging, metaMensual: meta, gastosFijos: fijos });
   refrescar();
   return { ok: true, message: 'Ajustes guardados.' };
 }

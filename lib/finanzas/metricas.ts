@@ -59,7 +59,23 @@ export interface Venta {
   href: string;
   /** Venta a mano cuyo cliente ya dejó su opinión. */
   opinada?: boolean;
+  /** Para reconocer al mismo cliente en otra compra (email en la web, nombre o @usuario a mano). */
+  clienteKey?: string;
+  /** Hora en que se hizo el pedido (Argentina, 0-23). Solo pedidos de la web. */
+  hora?: number;
 }
+
+const HORA_AR = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', hourCycle: 'h23' });
+/** "Juan Pérez", "@juan.perez " → "juan perez" (sin tildes ni @). */
+export const normCliente = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/^@/, '')
+    .replace(/[._]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 const VENDIDO = new Set(['pago_confirmado', 'preparando', 'enviado', 'entregado']);
 
@@ -108,6 +124,8 @@ function ventaDePedido(o: Order, costos: Record<string, number>, ajustes: Ajuste
     comision: o.method === 'mercadopago' ? Math.round((o.total * ajustes.comisionMP) / 100) : 0,
     costoEstimado: estimado,
     href: `/admin/pedidos/${o.id}`,
+    clienteKey: o.customer.email ? `mail:${o.customer.email.trim().toLowerCase()}` : undefined,
+    hora: Number(HORA_AR.format(new Date(o.createdAt))) % 24,
   };
 }
 
@@ -151,6 +169,7 @@ export async function cargarDatos(): Promise<Datos> {
       costoEstimado: false,
       href: `/admin/ventas#${v.id}`,
       opinada: Boolean(v.reviewedAt),
+      clienteKey: v.cliente && v.canal !== 'mayorista' && normCliente(v.cliente) ? `nom:${normCliente(v.cliente)}` : undefined,
     });
   }
   ventas.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));

@@ -19,6 +19,7 @@ import {
   Vacio,
 } from '@/components/admin/finanzas/ui';
 import { CATEGORIAS_GASTO, hoy, type CategoriaGasto } from '@/lib/finanzas/datos';
+import { caja, carritos, clientes, compradosJuntos, cuandoSeVende, gananciaPorCanal, mesEnCurso, reponer } from '@/lib/finanzas/extras';
 import {
   cargarDatos,
   evolucionStock,
@@ -62,6 +63,14 @@ export default async function NumerosPage({ searchParams }: Props) {
   const puntos = serie(datos, p);
   const meses = ultimosMeses(datos);
   const [rot, stockHist] = await Promise.all([rotacion(datos), evolucionStock(datos, 90)]);
+  const mes = mesEnCurso(datos);
+  const [cj, aReponer, carts] = await Promise.all([caja(datos), reponer(datos, rot.libros), carritos(p)]);
+  const porCanal = gananciaPorCanal(datos, p, r);
+  const cli = clientes(datos, p);
+  const juntos = compradosJuntos(datos);
+  const momentos = cuandoSeVende(datos);
+  const avance = mes.meta > 0 ? Math.min(1, mes.facturacion / mes.meta) : 0;
+  const esperado = mes.dia / mes.diasDelMes;
   const pendientes = datos.compras.filter((c) => c.estado === 'pedido');
   const margenPct = r.ingresoLibros ? r.margenBruto / r.ingresoLibros : 0;
   const quietos = rot.libros.filter((l) => l.diasSinVender === null || l.diasSinVender >= 45);
@@ -135,6 +144,26 @@ export default async function NumerosPage({ searchParams }: Props) {
         </div>
       )}
 
+      <nav aria-label="Secciones" className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-bold">
+        <span>Ir a:</span>
+        {[
+          ['mes', 'Mes en curso'],
+          ['caja', 'Caja'],
+          ['canales', 'Ganancia por canal'],
+          ['reponer', 'Qué reponer'],
+          ['clientes', 'Clientes'],
+          ['carritos', 'Carritos'],
+          ['juntos', 'Se compran juntos'],
+          ['cuando', 'Cuándo se vende'],
+          ['sin-rotar', 'Sin rotar'],
+          ['ajustes', 'Ajustes'],
+        ].map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="underline underline-offset-2">
+            {label}
+          </a>
+        ))}
+      </nav>
+
       {/* ── Lo principal ── */}
       <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi tone="forest" label="Ganancia neta" value={$(r.gananciaNeta)} actual={r.gananciaNeta} anterior={prev.gananciaNeta} hint="Lo que queda después de todo." />
@@ -172,6 +201,126 @@ export default async function NumerosPage({ searchParams }: Props) {
         />
         <Kpi label="Stock a costo" value={$(rot.capital)} hint={`${rot.unidades} libros en el depósito. ${$(capitalQuieto)} parados hace 45+ días.`} />
       </div>
+
+      {/* ── Mes en curso ── */}
+      <Bloque
+        title={`${nombreMes(mes.ym)}: cómo venimos`}
+        id="mes"
+        hint="Siempre muestra el mes actual, sin importar el período elegido arriba. La proyección supone que seguís vendiendo al mismo ritmo que hasta hoy."
+      >
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className="rounded-card border-2 border-beige bg-cream p-4 md:col-span-2">
+            <p className="text-[12px] font-bold uppercase tracking-wide">Meta del mes</p>
+            {mes.meta > 0 ? (
+              <>
+                <p className="display mt-1 text-[1.9rem] leading-none">
+                  {$(mes.facturacion)} <span className="text-[1rem]">de {$(mes.meta)}</span>
+                </p>
+                <div
+                  className="relative mt-3 h-4 overflow-hidden rounded-full bg-beige"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(avance * 100)}
+                  aria-label="Avance de la meta"
+                >
+                  <div className={`h-full ${avance >= esperado ? 'bg-forest' : 'bg-mustard'}`} style={{ width: `${avance * 100}%` }} />
+                  <div className="absolute top-0 h-full w-[2px] bg-ink" style={{ left: `${esperado * 100}%` }} title="Donde deberías estar hoy" />
+                </div>
+                <p className="mt-2 text-[13px] font-medium">
+                  {pct(avance)} de la meta con el {pct(esperado)} del mes pasado (día {mes.dia} de {mes.diasDelMes}).{' '}
+                  {mes.facturacion >= mes.meta ? (
+                    <strong className="text-forest">¡Meta cumplida!</strong>
+                  ) : (
+                    <>
+                      Te faltan <strong>{$(mes.meta - mes.facturacion)}</strong>
+                      {mes.diasDelMes > mes.dia && <> ({$((mes.meta - mes.facturacion) / (mes.diasDelMes - mes.dia))} por día)</>}.
+                    </>
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 text-[13px] font-medium">
+                Poné una meta de facturación en{' '}
+                <a href="#ajustes" className="font-bold underline underline-offset-2">
+                  Ajustes
+                </a>{' '}
+                y acá ves cuánto llevás y cuánto te falta por día.
+              </p>
+            )}
+          </div>
+          <Kpi
+            label="Proyección a fin de mes"
+            value={$(mes.proyeccion)}
+            hint={`Al ritmo de ${$(mes.dia ? mes.facturacion / mes.dia : 0)} por día.${mes.meta > 0 ? (mes.proyeccion >= mes.meta ? ' Llegás a la meta.' : ` Te quedarías ${$(mes.meta - mes.proyeccion)} abajo.`) : ''}`}
+          />
+          <div className="rounded-card border-2 border-beige bg-cream p-4 md:col-span-3">
+            <p className="text-[12px] font-bold uppercase tracking-wide">Punto de equilibrio</p>
+            {mes.librosEquilibrio === null ? (
+              <p className="mt-2 text-[13px] font-medium">
+                Cargá tus gastos fijos por mes en{' '}
+                <a href="#ajustes" className="font-bold underline underline-offset-2">
+                  Ajustes
+                </a>{' '}
+                (o en Gastos → Servicios) y acá ves cuántos libros tenés que vender para cubrirlos.
+              </p>
+            ) : (
+              <>
+                <p className="display mt-1 text-[1.6rem] leading-tight">
+                  {mes.librosEquilibrio} libros por mes{' '}
+                  <span className="text-[1rem]">
+                    · llevás {mes.libros}
+                    {mes.libros >= mes.librosEquilibrio ? ' ✓ cubiertos' : `, faltan ${mes.librosEquilibrio - mes.libros}`} (sin mayoristas)
+                  </span>
+                </p>
+                <p className="mt-2 text-[13px] font-medium">
+                  Gastos fijos {$(mes.gastosFijos)}
+                  {mes.fijosDe === 'servicios' ? ' (lo cargado este mes en Servicios)' : ''} ÷ {$(mes.margenPorLibro)} que te queda en
+                  promedio por libro (últimos 90 días, sin mayoristas). La publicidad y los envíos van aparte.
+                </p>
+                <p className="mt-1 text-[13px] font-bold">
+                  Con el margen del mes, mayoristas incluidos ({$(mes.margenMes)}), cubriste el{' '}
+                  {pct(mes.gastosFijos ? Math.min(1, Math.max(0, mes.margenMes / mes.gastosFijos)) : 0)} de los gastos fijos.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </Bloque>
+
+      {/* ── Caja ── */}
+      <Bloque
+        title="Caja: lo que entra y lo que debés"
+        id="caja"
+        hint="Plata que todavía no es tuya del todo: pedidos sin pagar, compras a proveedores sin recibir y regalos que tus clientes pueden canjear."
+      >
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Kpi
+            label="Por cobrar"
+            value={$(cj.porCobrar.total)}
+            hint={
+              cj.porCobrar.pedidos
+                ? `${cj.porCobrar.pedidos} pedido(s) esperando el pago: ${$(cj.porCobrar.transferencia)} por transferencia y ${$(cj.porCobrar.mercadopago)} por Mercado Pago. Si no pagan en 24 h se cancelan solos.`
+                : 'No hay pedidos esperando el pago.'
+            }
+          />
+          <Kpi
+            label="Compras sin recibir"
+            value={$(cj.comprasSinRecibir.total)}
+            hint={cj.comprasSinRecibir.pedidos ? `${cj.comprasSinRecibir.pedidos} pedido(s) a proveedores todavía sin llegar.` : 'Nada pendiente con proveedores.'}
+          />
+          <Kpi
+            tone={cj.regalos.disponible > 0 ? 'forest' : 'cream'}
+            label="Regalos por canjear"
+            value={$(cj.regalos.disponible)}
+            hint={
+              cj.regalos.acreditado
+                ? `${cj.regalos.clientes} cliente(s) pueden usarlos como descuento hasta el 31/3. Acreditados ${$(cj.regalos.acreditado)}, ya canjeados ${$(cj.regalos.canjeado)}${cj.regalos.pendiente ? `, ${$(cj.regalos.pendiente)} más si pagan los pedidos pendientes` : ''}.`
+                : 'Todavía no hay regalos acreditados.'
+            }
+          />
+        </div>
+      </Bloque>
 
       {/* ── Estado de resultados ── */}
       <Bloque title="De dónde sale la ganancia" hint="El resultado del período, línea por línea. Las compras de libros no son gasto: su costo se cuenta recién cuando vendés cada libro.">
@@ -327,6 +476,47 @@ export default async function NumerosPage({ searchParams }: Props) {
         )}
       </Bloque>
 
+      <Bloque
+        title="Ganancia real por canal"
+        id="canales"
+        hint="Lo que te dejó cada canal en el período: margen de los libros menos comisiones de Mercado Pago y la publicidad de su plataforma (la de Meta se reparte entre Instagram y Facebook según lo que vendió cada uno). No incluye envíos ni gastos fijos."
+      >
+        {porCanal.length === 0 ? (
+          <Vacio>No hay ventas en este período.</Vacio>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className={tabla}>
+              <thead>
+                <tr>
+                  <th>Canal</th>
+                  <th className="text-right">Pedidos</th>
+                  <th className="text-right">Facturación</th>
+                  <th className="text-right">Margen libros</th>
+                  <th className="text-right">Comisiones</th>
+                  <th className="text-right">Publicidad</th>
+                  <th className="text-right">Te dejó</th>
+                  <th className="text-right">Costo por venta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {porCanal.map((c) => (
+                  <tr key={c.key}>
+                    <td className="font-bold">{c.label}</td>
+                    <td className="text-right">{c.pedidos}</td>
+                    <td className="text-right">{$(c.facturacion)}</td>
+                    <td className="text-right">{$(c.margen)}</td>
+                    <td className="text-right">{c.comisiones ? $(-c.comisiones) : '—'}</td>
+                    <td className="text-right">{c.publicidad ? $(-c.publicidad) : '—'}</td>
+                    <td className={`text-right font-bold ${c.ganancia < 0 ? 'text-brick' : 'text-forest'}`}>{$(c.ganancia)}</td>
+                    <td className="text-right">{c.costoPorVenta === null ? '—' : $(c.costoPorVenta)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Bloque>
+
       {r.pedidos > 0 && (
         <div className="mt-12 grid gap-10 lg:grid-cols-3">
           <div>
@@ -383,6 +573,179 @@ export default async function NumerosPage({ searchParams }: Props) {
             </table>
           </div>
         )}
+      </Bloque>
+
+      {/* ── Qué reponer ── */}
+      <Bloque
+        title="Qué reponer"
+        id="reponer"
+        hint="Libros que se vendieron en los últimos 90 días y se quedaron sin stock, o que al ritmo actual se acaban en menos de 3 semanas. Arriba, los que más se venden. Sin mayoristas (esos los despacha el proveedor)."
+      >
+        {aReponer.length === 0 ? (
+          <Vacio>Nada urgente: todo lo que se viene vendiendo tiene stock.</Vacio>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className={tabla}>
+              <thead>
+                <tr>
+                  <th>Libro</th>
+                  <th className="text-right">Stock</th>
+                  <th className="text-right">Vendidos 30 d</th>
+                  <th className="text-right">Vendidos 90 d</th>
+                  <th className="text-right">Te deja c/u</th>
+                  <th className="text-right">Última venta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {aReponer.map((l) => (
+                  <tr key={l.id}>
+                    <td className="font-bold">
+                      <span className={`mr-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${l.stock === 0 ? 'bg-brick text-cream' : 'bg-mustard text-forest'}`}>
+                        {l.stock === 0 ? 'Agotado' : `Quedan ${l.cobertura} d`}
+                      </span>
+                      {l.title}
+                    </td>
+                    <td className="text-right">{l.stock}</td>
+                    <td className="text-right">{l.vendidos30}</td>
+                    <td className="text-right">{l.vendidos90}</td>
+                    <td className="text-right">{$(l.margenUnidad)}</td>
+                    <td className="text-right">{fechaCorta(l.ultimaVenta)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-[13px] font-medium">
+          Para cargar lo que pedís al proveedor:{' '}
+          <Link href="/admin/compras" className="font-bold underline underline-offset-2">
+            Compras →
+          </Link>
+        </p>
+      </Bloque>
+
+      {/* ── Clientes ── */}
+      <Bloque
+        title="Clientes que vuelven"
+        id="clientes"
+        hint="Se reconoce al mismo cliente por su email en la web y por el nombre o @usuario que cargás en las ventas a mano (escribilo siempre igual). Cuenta toda la historia, sin mayoristas. La promo de regalos busca justamente que vuelvan."
+      >
+        {cli.total === 0 ? (
+          <Vacio>Todavía no hay clientes identificados.</Vacio>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Kpi label="Clientes" value={String(cli.total)} hint={`${cli.recurrentes} compraron 2 veces o más.`} />
+              <Kpi label="Vuelven a comprar" value={pct(cli.tasa)} hint={`Traen el ${pct(cli.facturacionRecurrentes)} de la facturación.`} />
+              <Kpi label="Valor por cliente" value={$(cli.valorPorCliente)} hint="Lo que gastó en promedio cada cliente, sumando todas sus compras." />
+              <Kpi
+                label="En este período"
+                value={`${cli.enPeriodo.nuevos + cli.enPeriodo.volvieron}`}
+                hint={`${cli.enPeriodo.nuevos} nuevos y ${cli.enPeriodo.volvieron} que ya habían comprado antes.`}
+              />
+            </div>
+            <div className="mt-5 overflow-x-auto">
+              <table className={tabla}>
+                <thead>
+                  <tr>
+                    <th>Mejores clientes</th>
+                    <th className="text-right">Compras</th>
+                    <th className="text-right">Gastó en total</th>
+                    <th className="text-right">Primera</th>
+                    <th className="text-right">Última</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cli.top.map((c) => (
+                    <tr key={c.key}>
+                      <td className="font-bold">{c.nombre}</td>
+                      <td className="text-right">{c.pedidos}</td>
+                      <td className="text-right">{$(c.total)}</td>
+                      <td className="text-right">{fechaCorta(c.primera)}</td>
+                      <td className="text-right">{fechaCorta(c.ultima)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </Bloque>
+
+      {/* ── Carritos ── */}
+      <Bloque
+        title="Carritos abandonados"
+        id="carritos"
+        hint="Personas que completaron su email o celular en el checkout de la web y no terminaron el pedido, en el período elegido. Los carritos se borran a los 30 días o cuando esa persona compra, así que los períodos viejos aparecen vacíos."
+      >
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Kpi label="Abandonados" value={String(carts.abandonados)} hint={`${carts.contactados} ya contactados.`} />
+          <Kpi label="Plata que quedó en el camino" value={$(carts.valor)} hint="A precio de lista, sin envío." />
+          <Kpi label="Pedidos en la web" value={String(carts.pedidosWeb)} hint="Pedidos hechos en el período (pagados o no)." />
+          <Kpi
+            label="Terminan el checkout"
+            value={carts.conversionCheckout === null ? '—' : pct(carts.conversionCheckout)}
+            hint="De cada 100 que cargaron sus datos, cuántos hicieron el pedido."
+          />
+        </div>
+        {carts.libros.length > 0 && (
+          <p className="mt-4 text-[13px] font-medium">
+            Lo que más quedó en carritos: {carts.libros.map((l) => `${l.title} (${l.veces})`).join(', ')}.{' '}
+            <Link href="/admin/carritos" className="font-bold underline underline-offset-2">
+              Escribirles →
+            </Link>
+          </p>
+        )}
+      </Bloque>
+
+      {/* ── Se compran juntos ── */}
+      <Bloque
+        title="Libros que se compran juntos"
+        id="juntos"
+        hint="Pares de libros que aparecen en la misma compra (toda la historia, sin mayoristas). Sirven para armar combos, ordenar las secciones de la web y que el bot recomiende el segundo libro."
+      >
+        {juntos.length === 0 ? (
+          <Vacio>Todavía no hay compras con más de un libro.</Vacio>
+        ) : (
+          <ul className="space-y-1.5 text-[14px]">
+            {juntos.map((par) => (
+              <li key={`${par.a}|${par.b}`}>
+                <strong>{par.a}</strong> + <strong>{par.b}</strong>{' '}
+                <span className="text-[12px] font-medium">· {par.veces === 1 ? '1 vez' : `${par.veces} veces`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Bloque>
+
+      {/* ── Cuándo se vende ── */}
+      <Bloque
+        title="Cuándo se vende"
+        id="cuando"
+        hint={`Últimos 90 días (desde el ${fechaCorta(momentos.desde)}). Por día de la semana cuentan todas las ventas (menos mayoristas); por hora, solo los pedidos de la web (${momentos.pedidosConHora}), porque en las ventas a mano no se guarda la hora. Sirve para elegir cuándo publicar y cuándo poner la pauta.`}
+      >
+        <div className="grid gap-8 lg:grid-cols-2">
+          <div>
+            <p className="mb-2 text-[13px] font-bold">Facturación por día de la semana</p>
+            <GraficoBarras
+              titulo="Facturación por día de la semana"
+              ancho={600}
+              data={momentos.porDia.map((d) => ({ label: d.label.slice(0, 3), value: d.facturacion, detalle: `${d.label}: ${$(d.facturacion)} · ${d.pedidos} venta(s)` }))}
+            />
+          </div>
+          <div>
+            <p className="mb-2 text-[13px] font-bold">Facturación por hora (pedidos de la web)</p>
+            {momentos.pedidosConHora === 0 ? (
+              <Vacio>Todavía no hay pedidos de la web en estos 90 días.</Vacio>
+            ) : (
+              <GraficoBarras
+                titulo="Facturación por hora"
+                ancho={600}
+                data={momentos.porHora.map((h) => ({ label: h.label, value: h.facturacion, detalle: `${h.label}: ${$(h.facturacion)} · ${h.pedidos} pedido(s)` }))}
+              />
+            )}
+          </div>
+        </div>
       </Bloque>
 
       {/* ── Stock ── */}
@@ -483,6 +846,14 @@ export default async function NumerosPage({ searchParams }: Props) {
           <Campo label="Packaging por pedido de la web ($)">
             <input name="packaging" className={finInput} inputMode="numeric" defaultValue={datos.ajustes.packagingPorPedido || ''} placeholder="Ej.: 600" />
             <span className="mt-1 block text-[12px] font-medium">Caja, cinta y etiqueta. Dejalo vacío si lo cargás como gasto.</span>
+          </Campo>
+          <Campo label="Meta de facturación del mes ($)">
+            <input name="metaMensual" className={finInput} inputMode="numeric" defaultValue={datos.ajustes.metaMensual || ''} placeholder="Ej.: 500000" />
+            <span className="mt-1 block text-[12px] font-medium">Para la barra de avance de &quot;cómo venimos&quot;. Vacío = sin meta.</span>
+          </Campo>
+          <Campo label="Gastos fijos por mes ($)">
+            <input name="gastosFijos" className={finInput} inputMode="numeric" defaultValue={datos.ajustes.gastosFijos || ''} placeholder="Ej.: 70000" />
+            <span className="mt-1 block text-[12px] font-medium">Web, bot, Claude y otras apps. Vacío = se usa lo cargado en Gastos → Servicios del mes.</span>
           </Campo>
         </FinForm>
       </Bloque>
