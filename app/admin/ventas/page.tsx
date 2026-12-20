@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { borrarVenta, cambiarCanalPedido, crearVenta, crearVentaMayorista } from '@/app/admin/numeros/actions';
+import { borrarVenta, cambiarCanalPedido, corregirPreciosVenta, crearVenta, crearVentaMayorista } from '@/app/admin/numeros/actions';
 import { ConfirmButton } from '@/components/admin/ConfirmButton';
 import { FinForm } from '@/components/admin/finanzas/FinForm';
 import { LineasEditor } from '@/components/admin/finanzas/LineasEditor';
@@ -8,6 +8,7 @@ import { LinkOpinion } from '@/components/admin/finanzas/LinkOpinion';
 import { FinShell } from '@/components/admin/finanzas/Shell';
 import { $, Campo, fechaCorta, finInput, tabla, Vacio } from '@/components/admin/finanzas/ui';
 import { books, fullTitle } from '@/data/books';
+import { isNavidad } from '@/lib/navidad';
 import { CANALES } from '@/lib/canales';
 import { hoy, PAGOS } from '@/lib/finanzas/datos';
 import { cargarDatos, mesAnterior, nombreMes, periodo, resumen } from '@/lib/finanzas/metricas';
@@ -26,9 +27,11 @@ export default async function VentasPage({ searchParams }: Props) {
   const r = resumen(datos, p);
   const meses = [hoy().slice(0, 7)];
   for (let i = 0; i < 11; i++) meses.push(mesAnterior(meses[meses.length - 1]));
+  // En la promo de Navidad el precio de la web es uno solo (el regalo no se descuenta de lo cobrado).
+  const navidad = isNavidad();
   const libros = [...books]
     .sort((a, b) => a.title.localeCompare(b.title, 'es'))
-    .map((b) => ({ id: b.id, title: `${fullTitle(b)}${typeof stock[b.id] === 'number' ? ` · ${stock[b.id]} en stock` : ''}`, sugerido: b.precioTransferencia }));
+    .map((b) => ({ id: b.id, title: `${fullTitle(b)}${typeof stock[b.id] === 'number' ? ` · ${stock[b.id]} en stock` : ''}`, sugerido: navidad ? b.price : b.precioTransferencia }));
 
   return (
     <FinShell title="Libro de ventas." current="ventas">
@@ -216,6 +219,29 @@ export default async function VentasPage({ searchParams }: Props) {
                         {l.qty} × {l.title}
                       </span>
                     ))}
+                    {v.fuente === 'manual' && v.canal !== 'mayorista' && (
+                      <details className="mt-2 text-[12px]">
+                        <summary className="cursor-pointer font-bold underline">Corregir precios</summary>
+                        <form action={corregirPreciosVenta} className="mt-2 flex flex-col gap-1.5">
+                          <input type="hidden" name="id" value={v.id} />
+                          {v.lineas.map((l, i) => (
+                            <label key={l.id} className="flex items-center justify-between gap-2">
+                              <span className="truncate">{l.title}</span>
+                              <input
+                                name={`precio_${i}`}
+                                defaultValue={Math.round(l.ingreso / l.qty)}
+                                inputMode="numeric"
+                                aria-label={`Precio c/u de ${l.title}`}
+                                className="h-7 w-[84px] rounded-[6px] border border-ink bg-cream px-1.5 text-right"
+                              />
+                            </label>
+                          ))}
+                          <button type="submit" className="self-start font-bold text-forest underline">
+                            Guardar precios
+                          </button>
+                        </form>
+                      </details>
+                    )}
                   </td>
                   <td>{v.pago === 'mercadopago' ? 'Mercado Pago' : PAGOS[v.pago]}</td>
                   <td className="text-right">

@@ -191,6 +191,19 @@ export async function linkOpinionVenta(id: string): Promise<{ url?: string; erro
   return { url: absoluteUrl(`/opinion/venta/${encodeURIComponent(venta.id)}?t=${token}`) };
 }
 
+/** Corrige el precio c/u de cada libro de una venta a mano (sin tocar el stock ni el link de opinión). */
+export async function corregirPreciosVenta(f: FormData) {
+  if (!(await isAdmin())) return;
+  const venta = await ventasStore.get(txt(f, 'id', 60));
+  if (!venta || venta.canal === 'mayorista') return;
+  const lineas = venta.lineas.map((l, i) => {
+    const precio = pesos(f, `precio_${i}`);
+    return Number.isFinite(precio) && precio > 0 && precio <= 5_000_000 ? { ...l, unitPrice: precio } : l;
+  });
+  await ventasStore.set(venta.id, { ...venta, lineas });
+  refrescar();
+}
+
 export async function borrarVenta(f: FormData) {
   if (!(await isAdmin())) return;
   const id = txt(f, 'id');
