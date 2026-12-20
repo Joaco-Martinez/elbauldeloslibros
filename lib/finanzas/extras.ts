@@ -31,6 +31,10 @@ export interface MesEnCurso {
   meta: number;
   /** Facturación a fin de mes si sigue este ritmo. */
   proyeccion: number;
+  /** Ganancia neta a fin de mes si sigue este ritmo (los gastos fijos se cuentan una sola vez, no se proyectan). */
+  proyeccionNeta: number;
+  /** Libros (sin mayoristas, al margen promedio) que faltan para llegar a la meta de ganancia. */
+  librosParaMeta: number | null;
   gastosFijos: number;
   /** De dónde salen los gastos fijos: cargados en Ajustes o sumados de Servicios. */
   fijosDe: 'ajustes' | 'servicios';
@@ -65,6 +69,13 @@ export function mesEnCurso(datos: Datos): MesEnCurso {
     margenMes: r.margenBruto,
     meta: datos.ajustes.metaMensual ?? 0,
     proyeccion: dia ? Math.round((r.facturacion / dia) * diasDelMes) : 0,
+    proyeccionNeta: dia
+      ? Math.round(((r.gananciaNeta + r.gastos.servicios) / dia) * diasDelMes - Math.max(gastosFijos, r.gastos.servicios))
+      : 0,
+    librosParaMeta:
+      (datos.ajustes.metaMensual ?? 0) > 0 && margenPorLibro > 0
+        ? Math.max(0, Math.ceil(((datos.ajustes.metaMensual ?? 0) - r.gananciaNeta) / margenPorLibro))
+        : null,
     gastosFijos,
     fijosDe: cargados > 0 ? 'ajustes' : 'servicios',
     margenPorLibro,

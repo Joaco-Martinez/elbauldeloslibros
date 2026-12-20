@@ -69,7 +69,7 @@ export default async function NumerosPage({ searchParams }: Props) {
   const cli = clientes(datos, p);
   const juntos = compradosJuntos(datos);
   const momentos = cuandoSeVende(datos);
-  const avance = mes.meta > 0 ? Math.min(1, mes.facturacion / mes.meta) : 0;
+  const avance = mes.meta > 0 ? Math.min(1, Math.max(0, mes.gananciaNeta / mes.meta)) : 0;
   const esperado = mes.dia / mes.diasDelMes;
   const pendientes = datos.compras.filter((c) => c.estado === 'pedido');
   const margenPct = r.ingresoLibros ? r.margenBruto / r.ingresoLibros : 0;
@@ -210,11 +210,11 @@ export default async function NumerosPage({ searchParams }: Props) {
       >
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-card border-2 border-beige bg-cream p-4 md:col-span-2">
-            <p className="text-[12px] font-bold uppercase tracking-wide">Meta del mes</p>
+            <p className="text-[12px] font-bold uppercase tracking-wide">Meta de ganancia neta del mes</p>
             {mes.meta > 0 ? (
               <>
                 <p className="display mt-1 text-[1.9rem] leading-none">
-                  {$(mes.facturacion)} <span className="text-[1rem]">de {$(mes.meta)}</span>
+                  {$(mes.gananciaNeta)} <span className="text-[1rem]">de {$(mes.meta)}</span>
                 </p>
                 <div
                   className="relative mt-3 h-4 overflow-hidden rounded-full bg-beige"
@@ -229,19 +229,26 @@ export default async function NumerosPage({ searchParams }: Props) {
                 </div>
                 <p className="mt-2 text-[13px] font-medium">
                   {pct(avance)} de la meta con el {pct(esperado)} del mes pasado (día {mes.dia} de {mes.diasDelMes}).{' '}
-                  {mes.facturacion >= mes.meta ? (
+                  {mes.gananciaNeta >= mes.meta ? (
                     <strong className="text-forest">¡Meta cumplida!</strong>
                   ) : (
                     <>
-                      Te faltan <strong>{$(mes.meta - mes.facturacion)}</strong>
-                      {mes.diasDelMes > mes.dia && <> ({$((mes.meta - mes.facturacion) / (mes.diasDelMes - mes.dia))} por día)</>}.
+                      Te faltan <strong>{$(mes.meta - mes.gananciaNeta)}</strong> de ganancia
+                      {mes.diasDelMes > mes.dia && <> ({$((mes.meta - mes.gananciaNeta) / (mes.diasDelMes - mes.dia))} por día)</>}
+                      {mes.librosParaMeta !== null && (
+                        <>
+                          : son unos <strong>{mes.librosParaMeta} libros</strong> más al margen de {$(mes.margenPorLibro)} c/u, o su equivalente en
+                          ventas mayoristas
+                        </>
+                      )}
+                      .
                     </>
                   )}
                 </p>
               </>
             ) : (
               <p className="mt-2 text-[13px] font-medium">
-                Poné una meta de facturación en{' '}
+                Poné una meta de ganancia neta en{' '}
                 <a href="#ajustes" className="font-bold underline underline-offset-2">
                   Ajustes
                 </a>{' '}
@@ -250,9 +257,9 @@ export default async function NumerosPage({ searchParams }: Props) {
             )}
           </div>
           <Kpi
-            label="Proyección a fin de mes"
-            value={$(mes.proyeccion)}
-            hint={`Al ritmo de ${$(mes.dia ? mes.facturacion / mes.dia : 0)} por día.${mes.meta > 0 ? (mes.proyeccion >= mes.meta ? ' Llegás a la meta.' : ` Te quedarías ${$(mes.meta - mes.proyeccion)} abajo.`) : ''}`}
+            label="Ganancia neta proyectada"
+            value={$(mes.proyeccionNeta)}
+            hint={`Facturación proyectada ${$(mes.proyeccion)} (${$(mes.dia ? mes.facturacion / mes.dia : 0)} por día).${mes.meta > 0 ? (mes.proyeccionNeta >= mes.meta ? ' A este ritmo llegás a la meta.' : ` A este ritmo te quedarías ${$(mes.meta - mes.proyeccionNeta)} abajo de la meta.`) : ''}`}
           />
           <div className="rounded-card border-2 border-beige bg-cream p-4 md:col-span-3">
             <p className="text-[12px] font-bold uppercase tracking-wide">Punto de equilibrio</p>
@@ -847,8 +854,8 @@ export default async function NumerosPage({ searchParams }: Props) {
             <input name="packaging" className={finInput} inputMode="numeric" defaultValue={datos.ajustes.packagingPorPedido || ''} placeholder="Ej.: 600" />
             <span className="mt-1 block text-[12px] font-medium">Caja, cinta y etiqueta. Dejalo vacío si lo cargás como gasto.</span>
           </Campo>
-          <Campo label="Meta de facturación del mes ($)">
-            <input name="metaMensual" className={finInput} inputMode="numeric" defaultValue={datos.ajustes.metaMensual || ''} placeholder="Ej.: 500000" />
+          <Campo label="Meta de ganancia neta del mes ($)">
+            <input name="metaMensual" className={finInput} inputMode="numeric" defaultValue={datos.ajustes.metaMensual || ''} placeholder="Ej.: 1000000" />
             <span className="mt-1 block text-[12px] font-medium">Para la barra de avance de &quot;cómo venimos&quot;. Vacío = sin meta.</span>
           </Campo>
           <Campo label="Gastos fijos por mes ($)">

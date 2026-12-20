@@ -128,7 +128,7 @@ export interface Ajustes {
   comisionMP: number;
   /** Packaging por pedido enviado (caja, cinta, etiqueta), si no lo cargás como gasto. */
   packagingPorPedido: number;
-  /** Meta de facturación del mes (0 = sin meta). */
+  /** Meta de ganancia neta del mes (0 = sin meta). */
   metaMensual?: number;
   /** Gastos fijos por mes (web, bot, apps…) para el punto de equilibrio (0 = se usa lo cargado en Servicios). */
   gastosFijos?: number;
