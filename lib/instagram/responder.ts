@@ -65,9 +65,39 @@ export async function followUpChat(customer: string, origin: string, horas: numb
   return true;
 }
 
+/**
+ * Si el agente falla (API ocupada, respuesta mal armada…), reintenta una vez. Si vuelve a fallar, el chat
+ * pasa a "Te necesitan" con el motivo y llega el aviso: así ningún cliente queda sin respuesta sin que se sepa.
+ */
+async function agentReplyOrReport(customer: string, who: string | null, origin: string) {
+  let lastErr: unknown;
+  for (let intento = 0; intento < 2; intento++) {
+    if (intento > 0) await new Promise((r) => setTimeout(r, 5000));
+    try {
+      return await agentReply(await getChat(customer), { chatId: customer, username: who, origin, resumedAt: await getResumedAt(customer) });
+    } catch (err) {
+      lastErr = err;
+      console.error(`[instagram] El agente falló (intento ${intento + 1})`, err);
+    }
+  }
+  const motivo = (lastErr instanceof Error ? lastErr.message : String(lastErr)).slice(0, 200);
+  const name = who ?? `cliente ${customer}`;
+  const ultimo = (await getChat(customer)).filter((t) => t.role === 'user').at(-1)?.text ?? '';
+  await Promise.all([
+    markNeedsPerson(customer, { resumen: `El agente no pudo contestar (error: ${motivo}). Último mensaje: ${ultimo.slice(0, 200)}`, libros: [] }),
+    notifyShop(
+      `Instagram: ${name} quedó sin respuesta`,
+      [`El agente falló dos veces y ${name} no recibió respuesta.`, `Último mensaje: ${ultimo}`, `Error: ${motivo}`, 'Respondé desde Instagram: https://www.instagram.com/direct/inbox/'].join('\n'),
+    ),
+    pushAdmin({ title: `⚠️ ${name} quedó sin respuesta`, body: ultimo.slice(0, 120) || 'El agente no pudo contestar.', url: '/admin/instagram#te-necesitan', tag: `ig-${customer}` }),
+  ]).catch((err) => console.error('[instagram] No se pudo avisar la falla del agente', err));
+  return null;
+}
+
 export async function replyToChat(customer: string, origin: string, account?: string) {
   const who = await usernameOf(customer);
-  const reply = await agentReply(await getChat(customer), { chatId: customer, username: who, origin, resumedAt: await getResumedAt(customer) });
+  const reply = await agentReplyOrReport(customer, who, origin);
+  if (!reply) return;
   console.info(`[instagram] Respuesta lista (${reply.mensajes.length} mensaje/s, ${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
   const chat = await sendBubbles(customer, reply.mensajes, account);
 
