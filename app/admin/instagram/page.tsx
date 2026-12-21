@@ -53,7 +53,7 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
     (await recentChats(SHOWN)).map(async ({ id, at }) => {
       const [turns, user, paused, orderIds] = await Promise.all([getChat(id), getCachedUsername(id), pauseReason(id), chatOrders(id)]);
       const orders = (await Promise.all(orderIds.map((o) => orderStore.get(o)))).filter((o): o is Order => o !== null);
-      return { id, at, user, paused, orders, last: turns.slice(-2) };
+      return { id, at, user, paused, orders, last: turns.slice(-2), turns };
     }),
   );
 
@@ -218,6 +218,23 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
                     </p>
                   ))}
                 </div>
+              )}
+              {c.turns.length > 2 && (
+                <details className="text-[13px]">
+                  <summary className="cursor-pointer font-bold underline underline-offset-2">Ver chat completo ({c.turns.length} mensajes)</summary>
+                  <ol className="mt-2 space-y-2 rounded-card bg-beige px-4 py-3">
+                    {c.turns.map((t, i) => (
+                      <li key={i} className="whitespace-pre-line">
+                        <span className="font-bold">
+                          {t.role === 'user' ? 'Cliente' : t.manual ? 'Baúl (a mano)' : 'Baúl (agente)'}
+                        </span>{' '}
+                        <span className="text-[11px] font-medium">{formatDateTime(new Date(t.at).toISOString())}</span>
+                        {'\n'}
+                        {t.text}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
               )}
               {c.orders.length > 0 && (
                 <ul className="flex flex-wrap gap-2">
