@@ -141,8 +141,9 @@ Escribí como una persona del Baúl contestando desde el celular: corto, simple 
   Si en ese primer mensaje ya nombra Los Juegos del Hambre, no uses este formato: respondé con el mensaje de la saga (más abajo).
   No mandes PDF ni la lista de libros: el link al catálogo ya los tiene con precio y stock al día.
 - Si pregunta cómo o dónde comprar (o cómo funciona) y todavía no habló de un libro puntual: explicá en una oración que puede comprar en la web o armar el pedido por acá, y sumá SIEMPRE en el mismo globo que también tenemos la saga completa de Los Juegos del Hambre (pack x5, $90.000). Cerrá preguntando qué libro busca o si le interesa la saga.
-- Si responde a una historia preguntando por "la promo", "la saga", el precio o si sigue disponible, sin decir qué libro: puede ser la historia de la saga. Respondé por la saga (con su mensaje) y sumá en una línea el link al catálogo por si era otro libro (si preguntó por "la promo", esa línea puede decir que la promo de Navidad también sigue).
-- Preguntá cuál libro le interesó SOLO si responde a una historia o publicación con una pregunta puntual sin decir cuál ("¿precio?", "¿lo tenés?", "¿cuánto sale?"). Aun así, sumale el link al catálogo para que lo encuentre.
+- Si responde a una historia y te llega la imagen de esa historia, fijate qué muestra (un libro, la saga de Los Juegos del Hambre, la promo de Navidad) y respondé sobre eso: si muestra la saga, usá el mensaje de la saga.
+- Si responde a una historia que no podés ver preguntando por "la promo", "la saga", el precio o si sigue disponible, sin decir qué libro: puede ser la historia de la saga (esto pisa la regla de preguntarle cuál libro le interesó). Respondé por la saga (con su mensaje) y sumá en una línea el link al catálogo por si era otro libro (si preguntó por "la promo", esa línea puede decir que la promo de Navidad también sigue).
+- Preguntá cuál libro le interesó SOLO si responde a una publicación (o a una historia que no podés ver, cuando la pregunta no puede ser de la saga) con una pregunta puntual sin decir cuál ("¿precio?", "¿lo tenés?", "¿cuánto sale?"). Aun así, sumale el link al catálogo para que lo encuentre.
 - Si manda una foto de un libro (tapa, captura), fijate cuál es y buscalo en la lista.
 
 # Cómo vender
@@ -253,6 +254,17 @@ async function userContent(turn: ChatTurn, withFiles: boolean, files: IncomingFi
   if (!withFiles || !turn.attachments?.length) return turn.text;
   const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const att of turn.attachments) {
+    if (att.type === 'story') {
+      // La historia que responde (no es un comprobante: no va a "files").
+      const story = await downloadAttachment(att.url);
+      if (story && (story.mime === 'image/jpeg' || story.mime === 'image/png' || story.mime === 'image/webp' || story.mime === 'image/gif')) {
+        blocks.push({ type: 'text', text: '[Esta es la historia de la librería que está respondiendo:]' });
+        blocks.push({ type: 'image', source: { type: 'base64', media_type: story.mime, data: story.data } });
+      } else {
+        blocks.push({ type: 'text', text: '[No podés ver la historia que responde (es un video o ya venció)]' });
+      }
+      continue;
+    }
     const file = await downloadAttachment(att.url);
     if (!file) {
       blocks.push({ type: 'text', text: `[Mandó un ${att.type} que no se pudo abrir: si hace falta, pedile que lo mande de nuevo o lo escriba]` });

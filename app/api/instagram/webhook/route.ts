@@ -125,6 +125,8 @@ function describe(msg: NonNullable<MessagingEvent['message']>): { text: string; 
   const parts: string[] = [];
   if (msg.reply_to?.story) parts.push('[El cliente responde a una historia de Instagram de la librería]');
   const attachments: Attachment[] = [];
+  // La historia que responde: se le muestra al agente para que sepa de qué libro o promo habla.
+  if (msg.reply_to?.story?.url) attachments.push({ type: 'story', url: msg.reply_to.story.url });
   for (const a of msg.attachments ?? []) {
     const type = a.type ?? 'archivo';
     // Fotos y archivos se le muestran al agente (pueden ser un libro o un comprobante).
