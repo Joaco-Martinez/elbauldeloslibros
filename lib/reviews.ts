@@ -124,3 +124,29 @@ export async function storeTestimonials(): Promise<PublicReview[]> {
     .filter((f) => f.store.allowPublish && f.store.status === 'aprobada' && f.store.text)
     .map((f) => ({ rating: f.store.rating, text: f.store.text, nombre: f.nombre, ciudad: f.ciudad, createdAt: f.createdAt }));
 }
+
+export interface HomeReview extends PublicReview {
+  bookId: string;
+  /** Título con el que opinó (incluye la edición). */
+  title: string;
+}
+
+/** Últimas reseñas de libros aprobadas, de cualquier libro (también de los agotados): para el Inicio. */
+export async function latestBookReviews(limit = 6): Promise<HomeReview[]> {
+  const all = await feedbackStore.list().catch(() => [] as Feedback[]);
+  return all
+    .flatMap((f) =>
+      f.books
+        .filter((b) => b.status === 'aprobada')
+        .map((b) => ({
+          bookId: b.bookId,
+          title: b.title,
+          rating: b.rating,
+          text: b.text,
+          nombre: f.nombre,
+          ciudad: f.ciudad,
+          createdAt: f.createdAt,
+        })),
+    )
+    .slice(0, limit);
+}

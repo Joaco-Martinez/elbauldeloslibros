@@ -212,6 +212,7 @@ export async function setBookReviewStatus(form: FormData) {
   if (!f) return;
   await feedbackStore.save({ ...f, books: f.books.map((b) => (b.bookId === bookId ? { ...b, status } : b)) });
   revalidatePath('/admin/opiniones');
+  revalidatePath('/'); // las reseñas aprobadas también salen en el Inicio
   await loadCatalog();
   if (getBook(bookId)) revalidatePath(`/catalogo/${bookId}`);
 }

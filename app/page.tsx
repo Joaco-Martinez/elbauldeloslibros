@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Hero } from '@/components/home/Hero';
 import { Marquee } from '@/components/home/Marquee';
+import { ReviewsHome } from '@/components/home/ReviewsHome';
 import { StorySplit } from '@/components/home/StorySplit';
 import { FeaturedBooks } from '@/components/home/FeaturedBooks';
 import { SocialBand } from '@/components/home/SocialBand';
@@ -28,6 +29,8 @@ export default function HomePage() {
       <FeaturedBooks next={isNavidad() ? 'forest' : 'cream'} />
       {/* Navidad: el baúl de regalos (desaparece solo cuando termina la promo). */}
       <RegalosHome />
+      {/* Reseñas aprobadas de compradores (no aparece si no hay ninguna). */}
+      <ReviewsHome />
       <StorySplit />
       <SocialBand />
     </>
