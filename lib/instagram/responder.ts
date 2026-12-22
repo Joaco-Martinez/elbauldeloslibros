@@ -6,6 +6,7 @@ import {
   getAccount,
   getCachedUsername,
   getChat,
+  getLatest,
   getResumedAt,
   isAgentOff,
   isPaused,
@@ -94,10 +95,20 @@ async function agentReplyOrReport(customer: string, who: string | null, origin: 
   return null;
 }
 
-export async function replyToChat(customer: string, origin: string, account?: string) {
+/** mid: mensaje que se está contestando. Si mientras tanto llegó otro, no se manda esta respuesta (la da ese otro). */
+export async function replyToChat(customer: string, origin: string, account?: string, mid?: string) {
   const who = await usernameOf(customer);
   const reply = await agentReplyOrReport(customer, who, origin);
   if (!reply) return;
+  // Mientras se armaba la respuesta escribió de nuevo el cliente, o contestaste vos a mano: no mandar dos veces lo mismo.
+  // (Si ya creó un pedido o guardó un comprobante, se manda igual: el cliente lo tiene que saber.)
+  if (mid && !reply.pedidos.length && !reply.comprobantes.length) {
+    const [ultimo, pausado] = await Promise.all([getLatest(customer), isPaused(customer)]);
+    if (pausado || (ultimo && ultimo !== mid)) {
+      console.info('[instagram] Respuesta descartada: llegó otro mensaje o el chat quedó en pausa');
+      return;
+    }
+  }
   console.info(`[instagram] Respuesta lista (${reply.mensajes.length} mensaje/s, ${reply.respuesta.length} caracteres, ${reply.pedidos.length} pedido/s nuevo/s)`);
   const chat = await sendBubbles(customer, reply.mensajes, account);
 
