@@ -44,7 +44,7 @@ interface MessagingEvent {
     is_echo?: boolean;
     is_deleted?: boolean;
     is_unsupported?: boolean;
-    attachments?: { type?: string; payload?: { url?: string } }[];
+    attachments?: { type?: string; payload?: { url?: string; title?: string } }[];
     reply_to?: { story?: { url?: string } };
   };
 }
@@ -119,7 +119,10 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-const KIND: Record<string, string> = { image: 'una foto', file: 'un archivo', video: 'un video', audio: 'un audio', share: 'una publicación' };
+const KIND: Record<string, string> = { image: 'una foto', file: 'un archivo', video: 'un video', audio: 'un audio', share: 'una publicación', ig_post: 'una publicación', ig_reel: 'un reel', reel: 'un reel', ig_story: 'una historia', template: 'una tarjeta' };
+
+/** Publicaciones, reels e historias compartidas en el chat: se le muestran al agente, pero no son un comprobante. */
+const COMPARTIDO = new Set(['share', 'ig_post', 'ig_reel', 'reel', 'ig_story']);
 
 function describe(msg: NonNullable<MessagingEvent['message']>): { text: string; attachments: Attachment[] } | null {
   const parts: string[] = [];
@@ -131,7 +134,14 @@ function describe(msg: NonNullable<MessagingEvent['message']>): { text: string; 
     const type = a.type ?? 'archivo';
     // Fotos y archivos se le muestran al agente (pueden ser un libro o un comprobante).
     if ((type === 'image' || type === 'file') && a.payload?.url) attachments.push({ type, url: a.payload.url });
-    parts.push(`[Mandó ${KIND[type] ?? `un ${type}`}]`);
+    if (COMPARTIDO.has(type)) {
+      // Diagnóstico sin datos del cliente: qué campos manda Meta para lo compartido.
+      console.info('[instagram] Compartido', JSON.stringify({ type, campos: Object.keys(a.payload ?? {}) }));
+      if (a.payload?.url) attachments.push({ type: 'post', url: a.payload.url });
+    }
+    // Meta manda el texto de la publicación en "title": alcanza para saber de qué libro habla aunque la imagen no se pueda abrir.
+    const titulo = COMPARTIDO.has(type) ? a.payload?.title?.replace(/\s+/g, ' ').trim().slice(0, 400) : '';
+    parts.push(`[Mandó ${KIND[type] ?? `un ${type}`}${titulo ? `, que dice: "${titulo}"` : ''}]`);
   }
   if (msg.text?.trim()) parts.push(msg.text.trim());
   return parts.length ? { text: parts.join('\n'), attachments } : null;

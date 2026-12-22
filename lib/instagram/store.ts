@@ -20,7 +20,7 @@ import { upstashConfig, upstashPipeline } from '@/lib/upstash';
  */
 
 export interface Attachment {
-  /** image, file, video, audio, share… (lo que manda Instagram). */
+  /** image o file (lo que manda el cliente), story (historia que responde) o post (publicación, reel o historia compartida). */
   type: string;
   url: string;
 }

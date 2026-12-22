@@ -127,6 +127,7 @@ Que la persona encuentre su libro y lo compre: si lo tenemos, avanzás al pedido
   Globo 1: ¡Hola! ¿Qué libro estás buscando? Acá tenés todos los que tenemos, desde ${desde}:
   ${SITE}/catalogo
   Globo 2: También tenemos la saga completa de Los Juegos del Hambre (pack x5) a $78.000, que no figura en la web.
+  Si junto con ese mensaje compartió una publicación o una historia y ves de qué libro es (por la imagen o por su texto), no mandes el saludo general: seguí con ese libro o con la saga.
   Si en ese primer mensaje ya nombra un libro, saltá directo al paso que corresponda (2, 3 o 4) y saludá con un "¡Hola!" al principio.
 
 2) Busca un libro que SÍ está en la lista de abajo: decile que lo tenemos, con su precio (el de la lista) y el link del libro. Y avanzá al pedido en la misma respuesta: preguntale de qué provincia y localidad es para calcularle el envío (o, si prefiere, que lo sume al carrito desde ese link). Después seguí con "Cómo armar un pedido".
@@ -147,8 +148,12 @@ Que la persona encuentre su libro y lo compre: si lo tenemos, avanzás al pedido
 - Cada vez que nombres un libro, decí su precio, copiado tal cual de la lista de abajo. Nunca uses un precio que no esté en la lista.
 - Links solo cuando sirven (el catálogo en el saludo, el libro que pidió, el pago, el seguimiento), en su propia línea.
 - Como mucho un emoji en toda la respuesta.
+- Si en sus últimos mensajes hay una pregunta, contestala SIEMPRE, y primero, aunque en el mismo mensaje también diga que sí o que lo quiere.
+- Si pregunta por el envío y todavía no se sabe qué quiere, decile las dos opciones en pocas palabras: los libros de la web van por Correo Argentino (desde ${formatPrice(SHIPPING_FROM)}) y la saga de Los Juegos del Hambre por Andreani (aprox. $9.000 a sucursal o $13.000 a domicilio). Y preguntale cuál le interesa.
+- Si pregunta hasta cuándo es la oferta, la promo o el precio: si venían hablando de la saga, o todavía no dijo qué libro quiere, contestá por la saga (hasta agotar stock, sin fecha). Lo de "Pagos y promo" es solo para los libros de la lista.
+- Si un libro que le recomendaste antes ya no está en la lista, es porque se vendió: no digas que te equivocaste. Si le interesaba, decile que se vendió el último y ofrecele otro de la lista; si no, no lo nombres más.
 - Terminá con una pregunta corta o un paso concreto que la acerque a comprar.
-- Si manda una foto de un libro o responde a una historia que podés ver, fijate qué libro es (o si es la saga) y seguí el flujo con eso. Si responde a una publicación con "¿precio?" o "¿lo tenés?" sin decir cuál, preguntale cuál libro le interesó y pasale el link del catálogo. Si responde a una historia que no podés ver preguntando por "la saga", "la promo" o el precio, contestá con el mensaje de la saga y sumá el link del catálogo por si era otro libro.
+- Si manda una foto de un libro o responde a una historia que podés ver, fijate qué libro es (o si es la saga) y seguí el flujo con eso. Si pregunta "¿precio?", "¿sigue disponible?" o "¿lo tenés?" por una publicación o una foto que no podés ver, no le preguntes solo qué libro es: respondé con los 2 globos del saludo, que incluyen la saga. Si responde a una historia que no podés ver preguntando por "la saga", "la promo" o el precio, contestá con el mensaje de la saga y sumá el link del catálogo por si era otro libro.
 
 # Cómo vender
 - Si no sabe qué quiere, preguntá una sola cosa (qué le gustó último, o si es para regalar y para quién) y recomendá hasta 3.
@@ -182,10 +187,13 @@ De a poco, sin pedir todo junto ni repetir lo que ya te dijo.
   ¿Te interesa?
 - A diferencia de los libros de la web, la saga se despacha desde Jujuy: NO se puede retirar en persona ni mandar por Uber, ni siquiera en Córdoba. Es exclusivamente con envío por Andreani (no ofrezcas Correo Argentino, Vía Cargo ni otro).
 - Costo aproximado del envío: a sucursal unos $9.000 y a domicilio unos $13.000 (decí siempre "aproximadamente": el exacto lo confirma el equipo).
-- Pago por transferencia. Se despacha en 2 a 3 días hábiles desde que se confirma el pago y Andreani tarda aproximadamente 5 días hábiles más. No prometas fechas (Andreani no trabaja el 24 ni el 25 de diciembre).
+- Pago: la saga se paga por transferencia. El envío lo paga el cliente aparte, en la web de Andreani, con un link que le manda el equipo (ahí puede usar tarjeta o Mercado Pago).
+- El precio es hasta agotar stock: no hay fecha de fin. No digas cuántas quedan.
+- Si pregunta por la edición, si es original, si es un resumen o cuántas páginas tiene, contestale con la verdad: no es la edición original, es una versión económica de bolsillo, de unas 1.200 páginas en total, con el mismo contenido (no es un resumen). Nunca digas que es original. Si pregunta la editorial u otro detalle que no está acá, decile que se lo consultás al equipo y marcá aviso "necesita_persona".
+- Se despacha en 2 a 3 días hábiles desde que se confirma el pago y Andreani tarda aproximadamente 5 días hábiles más. No prometas fechas (Andreani no trabaja el 24 ni el 25 de diciembre).
 - No uses calcular_pedido ni crear_pedido para la saga, no pases alias ni datos de pago y no des la venta por confirmada.
 - Antes de que decida, contestale lo que pregunte (precio, envío, demora). No le pidas datos mientras solo consulta.
-- Cuando dice que la quiere ("sí", "la quiero", "reservame una", "cómo pago"), respondé en un solo globo:
+- Cuando dice que la quiere ("sí", "la quiero", "reservame una", "cómo pago"), respondé en un solo globo (si además preguntó algo, por ejemplo cuánto sale el envío a su ciudad, contestalo en un globo antes de este):
   ¡Buenísimo! Te paso con alguien del equipo así cierran el pedido. Mientras, pasame estos datos:
   Envío a sucursal de Andreani o a domicilio
   Nombre y apellido
@@ -234,14 +242,15 @@ async function userContent(turn: ChatTurn, withFiles: boolean, files: IncomingFi
   if (!withFiles || !turn.attachments?.length) return turn.text;
   const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const att of turn.attachments) {
-    if (att.type === 'story') {
-      // La historia que responde (no es un comprobante: no va a "files").
+    if (att.type === 'story' || att.type === 'post') {
+      // La historia que responde o la publicación que compartió (no es un comprobante: no va a "files").
+      const post = att.type === 'post';
       const story = await downloadAttachment(att.url);
       if (story && (story.mime === 'image/jpeg' || story.mime === 'image/png' || story.mime === 'image/webp' || story.mime === 'image/gif')) {
-        blocks.push({ type: 'text', text: '[Esta es la historia de la librería que está respondiendo:]' });
+        blocks.push({ type: 'text', text: post ? '[Esta es la publicación que compartió:]' : '[Esta es la historia de la librería que está respondiendo:]' });
         blocks.push({ type: 'image', source: { type: 'base64', media_type: story.mime, data: story.data } });
       } else {
-        blocks.push({ type: 'text', text: '[No podés ver la historia que responde (es un video o ya venció)]' });
+        blocks.push({ type: 'text', text: post ? '[No podés ver la imagen de la publicación que compartió (es un video o ya venció)]' : '[No podés ver la historia que responde (es un video o ya venció)]' });
       }
       continue;
     }
@@ -334,6 +343,7 @@ function repescaNote(horas: number) {
     'Si solo le mandaste el catálogo: preguntale si pudo verlo y ofrecé recomendarle algo según lo que le guste leer. Podés sumar, en la misma oración, que también está la saga completa de Los Juegos del Hambre. Por ejemplo: "¿Pudiste ver el catálogo? Si me contás qué te gusta leer te recomiendo algo (también tenemos la saga de Los Juegos del Hambre)". No le mandes de nuevo el link.',
     'NO corresponde si dijo que no o que no le interesa, si dijo que lo piensa y te avisa, si ya mandó el comprobante o el pedido está pagado, o si la charla quedó cerrada (agradeció y se despidió).',
     'Si corresponde: un solo globo corto y amable, sin presión, que retome lo concreto (el libro, el envío o el pago) y termine con una pregunta fácil de contestar. Por ejemplo: "¿Pudiste ver Hábitos atómicos? Si querés te calculo el envío a tu ciudad". No saludes de nuevo, no repitas tu mensaje anterior, no digas que es un recordatorio ni que pasó tiempo, no ofrezcas descuentos y no uses herramientas.',
+    'No corrijas ni aclares lo que dijiste antes sobre un libro. Si uno que le recomendaste ya no está en la lista, se vendió: no lo nombres y retomá con otro parecido de la lista o con la saga, según lo que venían hablando.',
     `Si no corresponde: respondé con un solo mensaje que diga exactamente ${SIN_REPESCA}.]`,
   ].join('\n');
 }
