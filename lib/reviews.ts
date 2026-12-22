@@ -131,22 +131,23 @@ export interface HomeReview extends PublicReview {
   title: string;
 }
 
-/** Últimas reseñas de libros aprobadas, de cualquier libro (también de los agotados): para el Inicio. */
-export async function latestBookReviews(limit = 6): Promise<HomeReview[]> {
+/** Últimas reseñas de libros aprobadas, de cualquier libro (también de los agotados), con el total y el promedio: para el Inicio. */
+export async function latestBookReviews(limit = 6): Promise<{ reviews: HomeReview[]; total: number; average: number | null }> {
   const all = await feedbackStore.list().catch(() => [] as Feedback[]);
-  return all
-    .flatMap((f) =>
-      f.books
-        .filter((b) => b.status === 'aprobada')
-        .map((b) => ({
-          bookId: b.bookId,
-          title: b.title,
-          rating: b.rating,
-          text: b.text,
-          nombre: f.nombre,
-          ciudad: f.ciudad,
-          createdAt: f.createdAt,
-        })),
-    )
-    .slice(0, limit);
+  const aprobadas = all.flatMap((f) =>
+    f.books
+      .filter((b) => b.status === 'aprobada')
+      .map((b) => ({
+        bookId: b.bookId,
+        title: b.title,
+        rating: b.rating,
+        text: b.text,
+        nombre: f.nombre,
+        ciudad: f.ciudad,
+        createdAt: f.createdAt,
+      })),
+  );
+  const total = aprobadas.length;
+  const average = total ? Math.round((aprobadas.reduce((s, r) => s + r.rating, 0) / total) * 10) / 10 : null;
+  return { reviews: aprobadas.slice(0, limit), total, average };
 }
