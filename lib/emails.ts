@@ -411,11 +411,27 @@ export function regalosRecordatorioEmail(
   datos: { nombre: string; codigo: string; disponible: number },
   origin: string,
 ) {
+  const { asunto, intro } = AVISO_TEXTO[aviso];
+  return baulEmail(asunto(formatPrice(datos.disponible)), intro, datos, origin);
+}
+
+/** Regalos de una venta por fuera de la web (Facebook, WhatsApp…): cuánto sumó, su código y el saldo. */
+export function regalosVentaEmail(datos: { nombre: string; codigo: string; disponible: number; monto: number }, origin: string) {
+  const monto = formatPrice(datos.monto);
+  return baulEmail(
+    `¡Sumaste ${monto} en regalos!`,
+    `¡Gracias por tu compra! Sumaste ${monto} en regalos para usar en nuestra web. Con este mismo mail, cada compra que pagues con transferencia durante la promo de Navidad suma más.`,
+    datos,
+    origin,
+  );
+}
+
+/** Mail del baúl: saldo, qué te alcanza, cuánto falta, código y vencimiento. */
+function baulEmail(asunto: string, intro: string, datos: { nombre: string; codigo: string; disponible: number }, origin: string) {
   const name = datos.nombre.split(' ')[0];
   const hola = `¡Hola${name ? ` ${name}` : ''}!`;
   const monto = formatPrice(datos.disponible);
-  const { asunto, intro } = AVISO_TEXTO[aviso];
-  const subject = `${asunto(monto)} · El Baul de los Libros`;
+  const subject = `${asunto} · El Baul de los Libros`;
   const link = `${origin}/catalogo`;
 
   const html = `<!doctype html><html lang="es"><body style="margin:0;padding:0;background:${C.cream}">

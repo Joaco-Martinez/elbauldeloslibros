@@ -48,6 +48,8 @@ export interface VentaManual {
   opinionToken?: string;
   /** Cuándo dejó su opinión (el link deja de funcionar). */
   reviewedAt?: string;
+  /** Regalos acreditados a mano en el baúl de este mail (ver lib/regalosVenta.ts). */
+  regalo?: { email: string; monto: number; at: string };
 }
 
 export const ventasStore = hashStore<VentaManual>('ventas');

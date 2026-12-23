@@ -5,6 +5,7 @@ import { ConfirmButton } from '@/components/admin/ConfirmButton';
 import { FinForm } from '@/components/admin/finanzas/FinForm';
 import { LineasEditor } from '@/components/admin/finanzas/LineasEditor';
 import { LinkOpinion } from '@/components/admin/finanzas/LinkOpinion';
+import { SumarRegalos } from '@/components/admin/finanzas/SumarRegalos';
 import { FinShell } from '@/components/admin/finanzas/Shell';
 import { $, Campo, fechaCorta, finInput, tabla, Vacio } from '@/components/admin/finanzas/ui';
 import { books, fullTitle } from '@/data/books';
@@ -12,6 +13,7 @@ import { isNavidad } from '@/lib/navidad';
 import { CANALES } from '@/lib/canales';
 import { hoy, PAGOS } from '@/lib/finanzas/datos';
 import { cargarDatos, mesAnterior, nombreMes, periodo, resumen } from '@/lib/finanzas/metricas';
+import { regaloDeVenta } from '@/lib/regalosVenta';
 import { getStockMap } from '@/lib/stock';
 
 export const metadata: Metadata = { title: 'Libro de ventas', robots: { index: false, follow: false } };
@@ -186,6 +188,9 @@ export default async function VentasPage({ searchParams }: Props) {
                       ) : (
                         <LinkOpinion ventaId={v.id} />
                       ))}
+                    {v.fuente === 'manual' && (v.regalo?.monto ?? regaloDeVenta(v)) > 0 && (
+                      <SumarRegalos ventaId={v.id} monto={v.regalo?.monto ?? regaloDeVenta(v)} email={v.regalo?.email} />
+                    )}
                   </td>
                   <td>
                     {v.fuente === 'web' ? (

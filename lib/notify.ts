@@ -1,5 +1,5 @@
 import nodemailer, { type Transporter } from 'nodemailer';
-import { abandonedCartEmail, customerStatusEmail, regalosRecordatorioEmail, reviewRequestEmail, shopNewOrderEmail, type BaulMail } from '@/lib/emails';
+import { abandonedCartEmail, customerStatusEmail, regalosRecordatorioEmail, regalosVentaEmail, reviewRequestEmail, shopNewOrderEmail, type BaulMail } from '@/lib/emails';
 import type { AvisoId } from '@/lib/navidad';
 import { baulDe, codigoDe, sumaRegalos } from '@/lib/regalos';
 import type { Order } from '@/lib/orderTypes';
@@ -234,6 +234,27 @@ export async function sendRegalosRecordatorio(
     return 'sent';
   } catch (err) {
     console.error('[regalos] No se pudo mandar el recordatorio', to, err);
+    return 'failed';
+  }
+}
+
+/** Regalos de una venta a mano: le manda al cliente su código y el saldo (ver lib/regalosVenta.ts). */
+export async function sendRegalosVenta(
+  to: string,
+  datos: { nombre: string; codigo: string; disponible: number; monto: number },
+  origin: string,
+): Promise<MailResult> {
+  const cfg = config();
+  const mail = regalosVentaEmail(datos, origin);
+  if (!cfg) {
+    console.warn(`[regalos] Mail sin configurar (${to}) · ${mail.subject}\n${mail.text}`);
+    return 'skipped';
+  }
+  try {
+    await sendEmail(cfg, { to, subject: mail.subject, text: mail.text, html: mail.html, replyTo: cfg.shop });
+    return 'sent';
+  } catch (err) {
+    console.error('[regalos] No se pudo mandar el código de la venta', err);
     return 'failed';
   }
 }

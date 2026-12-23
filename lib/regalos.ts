@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { ventasStore } from '@/lib/finanzas/datos';
 import { avisoVigente, canjeAbierto, CODIGO_RE, normalizarCodigo, type AvisoId } from '@/lib/navidad';
 import { orderStore } from '@/lib/orderStore';
 import type { Order, OrderStatus } from '@/lib/orderTypes';
@@ -12,7 +13,7 @@ import { upstashConfig, upstashPipeline } from '@/lib/upstash';
  * - Cada email tiene un código propio (BAUL-XXXXXX) que se le manda por mail cuando se confirma su primer pago
  *   con regalo. El código es la "llave" del baúl: con él se consulta el saldo y se canjea (aunque se compre con otro email).
  * - El saldo NO se guarda aparte: sale de los pedidos. Así nunca se desincroniza:
- *     sumado   = regalos de sus pedidos con el pago confirmado (no cancelados)
+ *     sumado   = regalos de sus pedidos con el pago confirmado (no cancelados) + los de ventas a mano que acreditó el equipo
  *     canjeado = canjes hechos con su código en pedidos no cancelados
  *   Si un pedido se cancela, su regalo deja de contar y su canje se devuelve solo.
  *
@@ -157,7 +158,7 @@ export interface Baul {
 
 /** Todos los baúles con regalos acreditados (email → saldo y nombre), calculados en una sola pasada. */
 export async function baulesConSaldo(): Promise<{ email: string; nombre: string; baul: Baul }[]> {
-  const orders = await orderStore.list(5000);
+  const [orders, ventas] = await Promise.all([orderStore.list(5000), ventasStore.all()]);
   const map = new Map<string, { nombre: string; sumado: number; pendiente: number; canjeado: number }>();
   const get = (email: string) => {
     let b = map.get(email);
@@ -172,6 +173,12 @@ export async function baulesConSaldo(): Promise<{ email: string; nombre: string;
       else if (o.status === 'recibido') b.pendiente += o.regalo;
     }
     if (o.canje && o.status !== 'cancelado') get(o.canje.email).canjeado += o.canje.costo;
+  }
+  for (const v of Object.values(ventas)) {
+    if (!v.regalo) continue;
+    const b = get(v.regalo.email);
+    if (!b.nombre && v.cliente && !v.cliente.startsWith('@')) b.nombre = v.cliente;
+    b.sumado += v.regalo.monto;
   }
   const abierto = canjeAbierto();
   return [...map.entries()]
@@ -212,7 +219,8 @@ export async function enviarAvisosRegalos(
 /** Saldo del baúl de un email, calculado desde los pedidos. `excluir`: un pedido que no se cuenta (el que se está armando). */
 export async function baulDe(email: string, excluir?: string): Promise<Baul> {
   const e = normEmail(email);
-  const orders = (await orderStore.list(5000)).filter((o) => o.id !== excluir);
+  const [todos, ventas] = await Promise.all([orderStore.list(5000), ventasStore.all()]);
+  const orders = todos.filter((o) => o.id !== excluir);
   let sumado = 0;
   let pendiente = 0;
   let canjeado = 0;
@@ -223,6 +231,7 @@ export async function baulDe(email: string, excluir?: string): Promise<Baul> {
     }
     if (o.canje && o.canje.email === e && o.status !== 'cancelado') canjeado += o.canje.costo;
   }
+  for (const v of Object.values(ventas)) if (v.regalo?.email === e) sumado += v.regalo.monto;
   const disponible = canjeAbierto() ? Math.max(0, sumado - canjeado) : 0;
   return { sumado, pendiente, canjeado, disponible };
 }

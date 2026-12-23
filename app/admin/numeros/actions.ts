@@ -22,6 +22,7 @@ import {
   type LineaVenta,
 } from '@/lib/finanzas/datos';
 import { orderStore } from '@/lib/orderStore';
+import { acreditarRegaloVenta, type RegaloVentaResult } from '@/lib/regalosVenta';
 import { absoluteUrl } from '@/lib/seo';
 import { adjustStock } from '@/lib/stock';
 
@@ -189,6 +190,15 @@ export async function linkOpinionVenta(id: string): Promise<{ url?: string; erro
     await ventasStore.set(venta.id, { ...venta, opinionToken: token });
   }
   return { url: absoluteUrl(`/opinion/venta/${encodeURIComponent(venta.id)}?t=${token}`) };
+}
+
+/** Le acredita al cliente de una venta a mano sus regalos y le manda el código por mail. */
+export async function sumarRegalosVenta(id: string, email: string): Promise<RegaloVentaResult> {
+  if (!(await isAdmin())) return SESION;
+  await loadCatalog();
+  const r = await acreditarRegaloVenta(String(id).slice(0, 60), String(email).slice(0, 200), absoluteUrl('/').replace(/\/$/, ''));
+  if (!r.error) refrescar();
+  return r;
 }
 
 /** Corrige el precio c/u de cada libro de una venta a mano (sin tocar el stock ni el link de opinión). */

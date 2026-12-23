@@ -59,6 +59,8 @@ export interface Venta {
   href: string;
   /** Venta a mano cuyo cliente ya dejó su opinión. */
   opinada?: boolean;
+  /** Regalos que se le acreditaron al cliente de una venta a mano. */
+  regalo?: { email: string; monto: number };
   /** Para reconocer al mismo cliente en otra compra (email en la web, nombre o @usuario a mano). */
   clienteKey?: string;
   /** Hora en que se hizo el pedido (Argentina, 0-23). Solo pedidos de la web. */
@@ -169,6 +171,7 @@ export async function cargarDatos(): Promise<Datos> {
       costoEstimado: false,
       href: `/admin/ventas#${v.id}`,
       opinada: Boolean(v.reviewedAt),
+      regalo: v.regalo,
       clienteKey: v.cliente && v.canal !== 'mayorista' && normCliente(v.cliente) ? `nom:${normCliente(v.cliente)}` : undefined,
     });
   }
