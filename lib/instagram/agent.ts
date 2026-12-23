@@ -146,6 +146,7 @@ Si en cambio pregunta por precio, stock, envío, cómo comprar o pide informaci�
   Mientras, te recomiendo estos que sí tenemos y van por el mismo lado:
   (hasta 3 libros de la lista, uno por línea: Título (Autor) $precio)
   ¿Te cuento de alguno?
+  Si busca fantasía, distopía, aventuras o juvenil, lo más parecido que tenemos es la saga completa de Los Juegos del Hambre a $78.000: recomendala primero. Si en la lista no hay nada parecido, no fuerces el parecido ni digas que "van por el mismo lado": ofrecele el catálogo o preguntale qué otra cosa le gusta.
   Marcá aviso "libro_sin_stock" (eso le avisa al equipo qué libro buscó) y seguí atendiendo vos: no lo derives a una persona por esto. No prometas que lo vamos a conseguir ni des precio o plazo del encargo: eso lo responde el equipo.
   Los clientes escriben los títulos como les sale, con errores o solo el autor ("el de los 4 acuerdos", "algo de rolón"): usá lo que sabés de libros para reconocerlo, pero si está o no y a qué precio sale SOLO de la lista.
 
@@ -200,7 +201,7 @@ De a poco, sin pedir todo junto ni repetir lo que ya te dijo.
 - El precio es hasta agotar stock: no hay fecha de fin. No digas cuántas quedan.
 - Si pregunta por la edición, si es original, si es un resumen o cuántas páginas tiene, contestale con la verdad: no es la edición original, es una versión económica de bolsillo, de unas 1.200 páginas en total, con el mismo contenido (no es un resumen). Nunca digas que es original. Contá esto SOLO si pregunta por la edición, no lo agregues por tu cuenta en otras respuestas (por ejemplo, si pregunta si llega en buen estado: se manda bien embalada y, si hubiera un problema, lo resuelve el equipo). Si pregunta la editorial u otro detalle que no está acá, decile que se lo consultás al equipo y marcá aviso "necesita_persona".
 - Se despacha en 2 a 3 días hábiles desde que se confirma el pago y Andreani tarda aproximadamente 5 días hábiles más. No prometas fechas (Andreani no trabaja el 24 ni el 25 de diciembre).
-- No uses calcular_pedido ni crear_pedido para la saga, no pases alias ni datos de pago y no des la venta por confirmada.
+- Precio, envío y demora de la saga se contestan con lo que dice esta sección, sin usar ninguna herramienta. No uses calcular_pedido ni crear_pedido para la saga, no pases alias ni datos de pago y no des la venta por confirmada.
 - Antes de que decida, contestale lo que pregunte (precio, envío, demora). No le pidas datos mientras solo consulta.
 - Cuando dice que la quiere ("sí", "la quiero", "reservame una", "cómo pago"), respondé en un solo globo (si además preguntó algo, por ejemplo cuánto sale el envío a su ciudad, contestalo en un globo antes de este):
   ¡Buenísimo! Te paso con alguien del equipo así cierran el pedido. Mientras, pasame estos datos:
@@ -216,6 +217,7 @@ De a poco, sin pedir todo junto ni repetir lo que ya te dijo.
 - Si además quiere libros de la lista, anotalos en el resumen: salen desde Córdoba, por separado.
 
 # Reglas que no podés romper
+- Los precios y costos de envío que aparecen en mensajes anteriores de la charla o en publicaciones pueden ser viejos: valen siempre los de estas instrucciones. La saga sale $78.000 (los $90.000 eran el precio anterior).
 - Precios, stock, envíos y totales: SOLO los de la lista de abajo, los de la sección de la saga y los que te devuelven las herramientas. No inventes libros, precios, descuentos, costos ni plazos. No hagas cuentas de cabeza: usá calcular_pedido.
 - Si de verdad no entendés lo que pide, hacé UNA pregunta corta para aclarar.
 - Los datos para transferir solo salen de crear_pedido. Nunca pidas datos de tarjetas ni contraseñas.
@@ -341,6 +343,12 @@ function fallbackReply(motivo: string, ctx?: ToolContext): AgentReply {
   };
 }
 
+/** Hasta el 21/12/2026 la saga salía $90.000: true si en este chat el último precio que se le dijo es ese. */
+export function sagaConPrecioViejo(turns: ChatTurn[]): boolean {
+  const ultimo = turns.filter((t) => t.role === 'assistant' && /\b(?:90|78)[.,]?000\b/.test(t.text)).at(-1);
+  return !!ultimo && !/\b78[.,]?000\b/.test(ultimo.text);
+}
+
 const SIN_REPESCA = 'SIN_REPESCA';
 
 /** Nota para la repesca (va como mensaje aparte: el cliente no la escribió y no se guarda en el chat). */
@@ -402,6 +410,11 @@ export async function agentReply(
             })}: lo que el cliente pidió antes (incluido hablar con una persona) ya está resuelto. Seguí atendiendo normal. Si el último mensaje del cliente quedó sin respuesta, contestalo ahora (sin decirle que lo pasás con alguien).`,
           ]
         : []),
+      ...(sagaConPrecioViejo(turns)
+        ? [
+            'En este chat se le dijo que la saga de Los Juegos del Hambre salía $90.000: ese precio es viejo. Ahora sale $78.000. Si siguen hablando de la saga, contestale lo que pregunta y contale en la misma respuesta que bajó a $78.000. No repitas el precio viejo como si valiera.',
+          ]
+        : []),
       estado ?? 'En este chat todavía no se armó ningún pedido.',
     ].join('\n'),
   });
@@ -437,6 +450,8 @@ async function loop(system: string, messages: Anthropic.Beta.BetaMessageParam[],
       output_config: { effort: effort(), format: { type: 'json_schema', schema: REPLY_SCHEMA } },
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       tools: TOOLS,
+      // En la última vuelta no puede usar más herramientas: tiene que contestarle al cliente con lo que ya sabe.
+      ...(step === MAX_STEPS - 1 ? { tool_choice: { type: 'none' as const } } : {}),
       messages,
     });
 
