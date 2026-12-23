@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { borrarVenta, cambiarCanalPedido, corregirPreciosVenta, crearVenta, crearVentaMayorista } from '@/app/admin/numeros/actions';
+import { borrarVenta, cambiarCanalPedido, corregirPreciosVenta, crearSaga, crearVenta, crearVentaMayorista, marcarSaga } from '@/app/admin/numeros/actions';
 import { ConfirmButton } from '@/components/admin/ConfirmButton';
 import { FinForm } from '@/components/admin/finanzas/FinForm';
 import { LineasEditor } from '@/components/admin/finanzas/LineasEditor';
@@ -11,7 +11,7 @@ import { $, Campo, fechaCorta, finInput, tabla, Vacio } from '@/components/admin
 import { books, fullTitle } from '@/data/books';
 import { isNavidad } from '@/lib/navidad';
 import { CANALES } from '@/lib/canales';
-import { hoy, PAGOS } from '@/lib/finanzas/datos';
+import { hoy, PAGOS, SAGA_LIBROS } from '@/lib/finanzas/datos';
 import { cargarDatos, mesAnterior, nombreMes, periodo, resumen } from '@/lib/finanzas/metricas';
 import { regaloDeVenta } from '@/lib/regalosVenta';
 import { getStockMap } from '@/lib/stock';
@@ -35,6 +35,8 @@ export default async function VentasPage({ searchParams }: Props) {
     .sort((a, b) => a.title.localeCompare(b.title, 'es'))
     .map((b) => ({ id: b.id, title: `${fullTitle(b)}${typeof stock[b.id] === 'number' ? ` · ${stock[b.id]} en stock` : ''}`, sugerido: navidad ? b.price : b.precioTransferencia }));
 
+  const canalesDeVenta = Object.entries(CANALES).filter(([k]) => k !== 'directo' && k !== 'mayorista');
+
   return (
     <FinShell title="Libro de ventas." current="ventas">
       <p className="max-w-[75ch] text-[13px] font-medium leading-[1.5]">
@@ -54,13 +56,11 @@ export default async function VentasPage({ searchParams }: Props) {
           </Campo>
           <Campo label="Canal">
             <select name="canal" className={finInput} defaultValue="instagram">
-              {Object.entries(CANALES)
-                .filter(([k]) => k !== 'directo' && k !== 'mayorista')
-                .map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
+              {canalesDeVenta.map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
             </select>
           </Campo>
           <Campo label="Cómo pagó">
@@ -90,6 +90,46 @@ export default async function VentasPage({ searchParams }: Props) {
         <p className="mt-3 text-[12px] font-medium">
           El precio sugerido es el de transferencia; cambialo si cobraste otro. El envío que pagaste vos va en Gastos.
         </p>
+      </details>
+
+      <details className="mt-4 rounded-card border-2 border-forest bg-cream p-5">
+        <summary className="cursor-pointer text-[15px] font-bold">+ Cargar una saga (despacha el proveedor)</summary>
+        <FinForm action={crearSaga} submit="Guardar saga" className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Campo label="Fecha">
+            <input name="fecha" type="date" defaultValue={hoy()} className={finInput} required />
+          </Campo>
+          <Campo label="Por dónde la vendiste">
+            <select name="canal" className={finInput} defaultValue="instagram">
+              {canalesDeVenta.map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Cobraste ($)">
+            <input name="cobrado" className={finInput} inputMode="numeric" defaultValue="78.000" required />
+          </Campo>
+          <Campo label="Te costó ($)">
+            <input name="costo" className={finInput} inputMode="numeric" defaultValue="55.000" required />
+          </Campo>
+          <Campo label="Cómo pagó">
+            <select name="pago" className={finInput} defaultValue="transferencia">
+              {Object.entries(PAGOS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Cliente (opcional)">
+            <input name="cliente" className={finInput} placeholder="Nombre o @usuario" />
+          </Campo>
+          <Campo label="Notas (opcional)" className="sm:col-span-2">
+            <input name="notas" className={finInput} />
+          </Campo>
+        </FinForm>
+        <p className="mt-3 text-[12px] font-medium">No toca tu stock. Cuenta como venta de la tienda, en el canal que elijas.</p>
       </details>
 
       <details className="mt-4 rounded-card border-2 border-forest bg-cream p-5">
@@ -183,6 +223,7 @@ export default async function VentasPage({ searchParams }: Props) {
                     <span className="block text-[12px]">{v.cliente}</span>
                     {v.fuente === 'manual' &&
                       v.canal !== 'mayorista' &&
+                      !v.saga &&
                       (v.opinada ? (
                         <span className="mt-2 block text-[12px] font-bold text-forest">✓ Ya opinó</span>
                       ) : (
@@ -213,18 +254,48 @@ export default async function VentasPage({ searchParams }: Props) {
                           Cambiar
                         </button>
                       </form>
+                    ) : v.saga ? (
+                      <form action={marcarSaga} className="flex items-center gap-1">
+                        <input type="hidden" name="id" value={v.id} />
+                        <select
+                          name="canal"
+                          defaultValue={v.canal}
+                          aria-label={`Canal de la saga ${v.id}`}
+                          className="h-8 rounded-[8px] border-[1.5px] border-ink bg-cream px-1.5 text-[12px] font-medium"
+                        >
+                          {canalesDeVenta.map(([k, label]) => (
+                            <option key={k} value={k}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                        <button type="submit" className="text-[11px] font-bold underline">
+                          Cambiar
+                        </button>
+                      </form>
                     ) : (
-                      CANALES[v.canal]
+                      <>
+                        {CANALES[v.canal]}
+                        {v.canal === 'mayorista' && v.libros === SAGA_LIBROS && (
+                          <form action={marcarSaga} className="mt-1">
+                            <input type="hidden" name="id" value={v.id} />
+                            <input type="hidden" name="canal" value="instagram" />
+                            <button type="submit" className="text-left text-[11px] font-bold underline">
+                              Es una saga
+                            </button>
+                          </form>
+                        )}
+                      </>
                     )}
                     {v.porAnuncio && <span className="mt-1 block text-[11px] font-bold text-rust">vino por anuncio</span>}
                   </td>
                   <td className="max-w-[280px]">
-                    {v.lineas.map((l) => (
-                      <span key={l.id} className="block">
+                    {v.lineas.map((l, i) => (
+                      <span key={`${l.id}-${i}`} className="block">
                         {l.qty} × {l.title}
                       </span>
                     ))}
-                    {v.fuente === 'manual' && v.canal !== 'mayorista' && (
+                    {v.fuente === 'manual' && v.canal !== 'mayorista' && !v.saga && (
                       <details className="mt-2 text-[12px]">
                         <summary className="cursor-pointer font-bold underline">Corregir precios</summary>
                         <form action={corregirPreciosVenta} className="mt-2 flex flex-col gap-1.5">

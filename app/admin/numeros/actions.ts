@@ -14,6 +14,8 @@ import {
   isPago,
   isPlataforma,
   newId,
+  SAGA_LIBROS,
+  SAGA_TITULO,
   saveAjustes,
   ventasStore,
   YMD_RE,
@@ -122,6 +124,60 @@ export async function crearVenta(_p: FinState, f: FormData): Promise<FinState> {
   return { ok: true, message: `Venta cargada: ${venta.lineas.reduce((n, l) => n + l.qty, 0)} libro(s) por $ ${total.toLocaleString('es-AR')}.` };
 }
 
+/** Líneas de una venta que despacha el proveedor: la última unidad absorbe el redondeo. */
+function lineasProveedor(id: string, title: string, cantidad: number, cobrado: number, costo: number): LineaVenta[] {
+  const precioU = Math.floor(cobrado / cantidad);
+  const costoU = Math.floor(costo / cantidad);
+  const ultima = { id, title, qty: 1, unitPrice: cobrado - precioU * (cantidad - 1), unitCost: costo - costoU * (cantidad - 1) };
+  if (cantidad === 1) return [ultima];
+  if (ultima.unitPrice === precioU && ultima.unitCost === costoU) return [{ ...ultima, qty: cantidad }];
+  return [{ id, title, qty: cantidad - 1, unitPrice: precioU, unitCost: costoU }, ultima];
+}
+
+/** Saga completa: la despacha el proveedor, así que no toca el stock. Se guarda con el canal por el que se vendió. */
+export async function crearSaga(_p: FinState, f: FormData): Promise<FinState> {
+  if (!(await isAdmin())) return SESION;
+  const fecha = txt(f, 'fecha');
+  const canal = txt(f, 'canal');
+  const pago = txt(f, 'pago');
+  const cobrado = pesos(f, 'cobrado');
+  const costo = pesos(f, 'costo');
+  if (!YMD_RE.test(fecha)) return { error: 'Elegí la fecha.' };
+  if (!isCanal(canal) || canal === 'mayorista') return { error: 'Elegí por dónde la vendiste.' };
+  if (!isPago(pago)) return { error: 'Elegí cómo pagó.' };
+  if (!Number.isFinite(cobrado) || cobrado <= 0 || cobrado > 5_000_000) return { error: 'Revisá lo que cobraste.' };
+  if (!Number.isFinite(costo) || costo <= 0 || costo > 5_000_000) return { error: 'Revisá el costo.' };
+  const venta = {
+    id: newId('V'),
+    fecha,
+    canal,
+    pago,
+    cliente: txt(f, 'cliente', 120) || undefined,
+    lineas: lineasProveedor('saga', SAGA_TITULO, SAGA_LIBROS, cobrado, costo),
+    envioCobrado: 0,
+    notas: txt(f, 'notas', 500) || undefined,
+    descontoStock: false,
+    saga: true,
+    createdAt: new Date().toISOString(),
+  };
+  await ventasStore.set(venta.id, venta);
+  refrescar();
+  return { ok: true, message: `Saga cargada: $ ${cobrado.toLocaleString('es-AR')} cobrados, $ ${(cobrado - costo).toLocaleString('es-AR')} de ganancia.` };
+}
+
+/** Pasa a "saga" una venta que se había cargado como mayorista, o le cambia el canal a una saga. Los montos no cambian. */
+export async function marcarSaga(f: FormData) {
+  if (!(await isAdmin())) return;
+  const venta = await ventasStore.get(txt(f, 'id', 60));
+  const canal = txt(f, 'canal');
+  if (!venta || !isCanal(canal) || canal === 'mayorista') return;
+  if (venta.canal !== 'mayorista' && !venta.saga) return;
+  const suma = (f: (l: LineaVenta) => number) => venta.lineas.reduce((s, l) => s + f(l), 0);
+  const lineas = lineasProveedor('saga', SAGA_TITULO, suma((l) => l.qty), suma((l) => l.unitPrice * l.qty), suma((l) => l.unitCost * l.qty));
+  await ventasStore.set(venta.id, { ...venta, canal, saga: true, lineas });
+  refrescar();
+}
+
 /**
  * Venta mayorista: el proveedor despacha desde su stock, así que no toca el stock propio.
  * Se carga con la facturación y la ganancia; el costo es la diferencia.
@@ -140,19 +196,7 @@ export async function crearVentaMayorista(_p: FinState, f: FormData): Promise<Fi
   if (Number.isNaN(facturacion) || facturacion <= 0) return { error: 'Revisá la facturación.' };
   if (Number.isNaN(ganancia) || ganancia < 0 || ganancia > facturacion) return { error: 'Revisá la ganancia.' };
 
-  const costo = facturacion - ganancia;
-  const title = 'Venta mayorista (despacha el proveedor)';
-  const precioU = Math.floor(facturacion / cantidad);
-  const costoU = Math.floor(costo / cantidad);
-  const lineas: LineaVenta[] = [];
-  if (cantidad > 1) lineas.push({ id: 'mayorista', title, qty: cantidad - 1, unitPrice: precioU, unitCost: costoU });
-  lineas.push({
-    id: 'mayorista',
-    title,
-    qty: 1,
-    unitPrice: facturacion - precioU * (cantidad - 1),
-    unitCost: costo - costoU * (cantidad - 1),
-  });
+  const lineas = lineasProveedor('mayorista', 'Venta mayorista (despacha el proveedor)', cantidad, facturacion, facturacion - ganancia);
 
   const venta = {
     id: newId('V'),
@@ -182,7 +226,7 @@ export async function linkOpinionVenta(id: string): Promise<{ url?: string; erro
   if (!(await isAdmin())) return SESION;
   const venta = await ventasStore.get(String(id).slice(0, 60));
   if (!venta) return { error: 'No encontré esa venta.' };
-  if (venta.canal === 'mayorista') return { error: 'Las ventas mayoristas no tienen link de opinión.' };
+  if (venta.canal === 'mayorista' || venta.saga) return { error: 'Las ventas mayoristas y las sagas no tienen link de opinión.' };
   if (venta.reviewedAt) return { error: 'Este cliente ya dejó su opinión.' };
   let token = venta.opinionToken;
   if (!token) {
@@ -205,7 +249,7 @@ export async function sumarRegalosVenta(id: string, email: string): Promise<Rega
 export async function corregirPreciosVenta(f: FormData) {
   if (!(await isAdmin())) return;
   const venta = await ventasStore.get(txt(f, 'id', 60));
-  if (!venta || venta.canal === 'mayorista') return;
+  if (!venta || venta.canal === 'mayorista' || venta.saga) return;
   const lineas = venta.lineas.map((l, i) => {
     const precio = pesos(f, `precio_${i}`);
     return Number.isFinite(precio) && precio > 0 && precio <= 5_000_000 ? { ...l, unitPrice: precio } : l;

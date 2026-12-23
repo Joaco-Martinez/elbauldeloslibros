@@ -15,6 +15,8 @@ import { getStockMap } from '@/lib/stock';
 
 const enRango = (fecha: string, r: { desde: string; hasta: string }) => fecha >= r.desde && fecha <= r.hasta;
 const sinMayorista = (v: Venta) => v.canal !== 'mayorista';
+/** Libros sueltos: sin mayoristas ni sagas ni sagas (tienen otro margen por libro). */
+const suelta = (v: Venta) => sinMayorista(v) && !v.saga;
 
 // ── 1. El mes en curso: meta, proyección y punto de equilibrio ───────────────────
 
@@ -24,7 +26,7 @@ export interface MesEnCurso {
   diasDelMes: number;
   facturacion: number;
   gananciaNeta: number;
-  /** Libros vendidos en el mes, sin mayoristas. */
+  /** Libros vendidos en el mes, sin mayoristas ni sagas. */
   libros: number;
   /** Margen bruto del mes, mayoristas incluidos (lo que tenés para pagar los gastos). */
   margenMes: number;
@@ -33,12 +35,12 @@ export interface MesEnCurso {
   proyeccion: number;
   /** Ganancia neta a fin de mes si sigue este ritmo (los gastos fijos se cuentan una sola vez, no se proyectan). */
   proyeccionNeta: number;
-  /** Libros (sin mayoristas, al margen promedio) que faltan para llegar a la meta de ganancia. */
+  /** Libros (sin mayoristas ni sagas, al margen promedio) que faltan para llegar a la meta de ganancia. */
   librosParaMeta: number | null;
   gastosFijos: number;
   /** De dónde salen los gastos fijos: cargados en Ajustes o sumados de Servicios. */
   fijosDe: 'ajustes' | 'servicios';
-  /** Lo que te queda por libro vendido (margen bruto promedio de los últimos 90 días, sin mayoristas). */
+  /** Lo que te queda por libro vendido (margen bruto promedio de los últimos 90 días, sin mayoristas ni sagas). */
   margenPorLibro: number;
   /** Libros por mes para cubrir los gastos fijos. */
   librosEquilibrio: number | null;
@@ -52,7 +54,7 @@ export function mesEnCurso(datos: Datos): MesEnCurso {
   const r = resumen(datos, { desde: `${ym}-01`, hasta: today });
 
   const hace90 = sumarDias(today, -89);
-  const recientes = datos.ventas.filter((v) => sinMayorista(v) && enRango(v.fecha, { desde: hace90, hasta: today }));
+  const recientes = datos.ventas.filter((v) => suelta(v) && enRango(v.fecha, { desde: hace90, hasta: today }));
   const libros90 = recientes.reduce((s, v) => s + v.libros, 0);
   const margen90 = recientes.reduce((s, v) => s + v.ingresoLibros - v.costoLibros, 0);
   const margenPorLibro = libros90 ? margen90 / libros90 : 0;
@@ -65,7 +67,7 @@ export function mesEnCurso(datos: Datos): MesEnCurso {
     diasDelMes,
     facturacion: r.facturacion,
     gananciaNeta: r.gananciaNeta,
-    libros: datos.ventas.filter((v) => sinMayorista(v) && enRango(v.fecha, { desde: `${ym}-01`, hasta: today })).reduce((s, v) => s + v.libros, 0),
+    libros: datos.ventas.filter((v) => suelta(v) && enRango(v.fecha, { desde: `${ym}-01`, hasta: today })).reduce((s, v) => s + v.libros, 0),
     margenMes: r.margenBruto,
     meta: datos.ajustes.metaMensual ?? 0,
     proyeccion: dia ? Math.round((r.facturacion / dia) * diasDelMes) : 0,

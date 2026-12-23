@@ -50,7 +50,12 @@ export interface VentaManual {
   reviewedAt?: string;
   /** Regalos acreditados a mano en el baúl de este mail (ver lib/regalosVenta.ts). */
   regalo?: { email: string; monto: number; at: string };
+  /** Saga completa: la despacha el proveedor, no está en el catálogo ni toca el stock. `canal` es por dónde se vendió. */
+  saga?: boolean;
 }
+
+export const SAGA_TITULO = 'Saga Los juegos del hambre (despacha el proveedor)';
+export const SAGA_LIBROS = 5;
 
 export const ventasStore = hashStore<VentaManual>('ventas');
 

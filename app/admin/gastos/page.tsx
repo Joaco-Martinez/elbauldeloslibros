@@ -41,7 +41,7 @@ export default async function GastosPage({ searchParams }: Props) {
           Compras
         </Link>
         . La comisión de Mercado Pago se calcula sola con el % de los{' '}
-        <Link href="/admin/numeros#ajustes" className="font-bold underline underline-offset-2">
+        <Link href="/admin/numeros?v=meta#ajustes" className="font-bold underline underline-offset-2">
           Ajustes
         </Link>
         .

@@ -59,6 +59,8 @@ export interface Venta {
   href: string;
   /** Venta a mano cuyo cliente ya dejó su opinión. */
   opinada?: boolean;
+  /** Saga completa despachada por el proveedor (ver VentaManual.saga). */
+  saga?: boolean;
   /** Regalos que se le acreditaron al cliente de una venta a mano. */
   regalo?: { email: string; monto: number };
   /** Para reconocer al mismo cliente en otra compra (email en la web, nombre o @usuario a mano). */
@@ -172,6 +174,7 @@ export async function cargarDatos(): Promise<Datos> {
       href: `/admin/ventas#${v.id}`,
       opinada: Boolean(v.reviewedAt),
       regalo: v.regalo,
+      saga: v.saga,
       clienteKey: v.cliente && v.canal !== 'mayorista' && normCliente(v.cliente) ? `nom:${normCliente(v.cliente)}` : undefined,
     });
   }
@@ -273,6 +276,14 @@ export interface Resumen {
   roas: number | null;
   costoEstimado: boolean;
   porCanal: Fila[];
+  /** Libros sueltos (web y a mano), sagas y mayoristas, de mayor a menor margen. */
+  porTipo: Fila[];
+  /** Todo menos mayoristas: es lo que puede traer la publicidad. */
+  tienda: { pedidos: number; facturacion: number; margen: number };
+  /** Cuánto vende la tienda (sin mayoristas) por cada $ 1 de publicidad. */
+  roasTienda: number | null;
+  /** Cuánto tiene que volver por cada $ 1 de publicidad para no perder, con el margen de la tienda. */
+  roasMinimo: number | null;
   porPago: Fila[];
   porLibro: (Fila & { id: string })[];
   porGenero: Fila[];
@@ -342,6 +353,12 @@ export function resumen(datos: Datos, r: { desde: string; hasta: string }): Resu
   }
 
   const publicidad = gastos.publicidad;
+  const deTienda = ventas.filter((v) => v.canal !== 'mayorista');
+  const tienda = {
+    pedidos: deTienda.length,
+    facturacion: deTienda.reduce((s, v) => s + v.total, 0),
+    margen: deTienda.reduce((s, v) => s + v.ingresoLibros - v.costoLibros, 0),
+  };
   const porPlataforma = (Object.keys(PLATAFORMAS) as Plataforma[])
     .map((p) => {
       const gasto = gastosP.filter((g) => g.categoria === 'publicidad' && (g.plataforma ?? 'otra') === p).reduce((s, g) => s + g.monto, 0);
@@ -370,6 +387,12 @@ export function resumen(datos: Datos, r: { desde: string; hasta: string }): Resu
     publicidad,
     roas: publicidad > 0 ? facturacion / publicidad : null,
     costoEstimado: ventas.some((v) => v.costoEstimado),
+    porTipo: agrupar(ventas, (v) =>
+      v.canal === 'mayorista' ? { key: 'mayorista', label: 'Mayoristas' } : v.saga ? { key: 'saga', label: 'Sagas' } : { key: 'suelto', label: 'Libros sueltos' },
+    ).sort((a, b) => b.margen - a.margen),
+    tienda,
+    roasTienda: publicidad > 0 ? tienda.facturacion / publicidad : null,
+    roasMinimo: tienda.margen > 0 ? tienda.facturacion / tienda.margen : null,
     porCanal: agrupar(ventas, (v) => ({ key: v.canal, label: CANALES[v.canal] })),
     porPago: agrupar(ventas, (v) => ({ key: v.pago, label: v.pago === 'mercadopago' ? 'Mercado Pago' : v.pago[0].toUpperCase() + v.pago.slice(1) })),
     porLibro: [...porLibroMap.values()].sort((a, b) => b.libros - a.libros || b.facturacion - a.facturacion),

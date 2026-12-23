@@ -79,6 +79,82 @@ export function Kpi({
   );
 }
 
+/** Barritas sin ejes para las tarjetas: la forma del período, con la primera y la última fecha. */
+export function MiniBarras({ data, titulo }: { data: Barra[]; titulo: string }) {
+  const W = 240;
+  const H = 52;
+  const max = Math.max(0, ...data.map((d) => d.value));
+  const min = Math.min(0, ...data.map((d) => d.value));
+  const y = (v: number) => 2 + ((max - v) / (max - min || 1)) * (H - 4);
+  const slot = W / Math.max(1, data.length);
+  const bw = Math.max(1.5, Math.min(26, slot * 0.76));
+  return (
+    <figure className="mt-3">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${titulo}, del ${data[0]?.label} al ${data[data.length - 1]?.label}`}>
+        <line x1={0} x2={W} y1={y(0)} y2={y(0)} className="stroke-beige" strokeWidth={1.5} />
+        {data.map((d, i) => (
+          <g key={i} className="group">
+            <title>{d.detalle}</title>
+            <rect x={i * slot} y={0} width={slot} height={H} className="fill-transparent" />
+            {d.value !== 0 && (
+              <rect
+                x={i * slot + (slot - bw) / 2}
+                y={Math.min(y(d.value), y(0))}
+                width={bw}
+                height={Math.max(1.5, Math.abs(y(d.value) - y(0)))}
+                rx={Math.min(3, bw / 2)}
+                className={`${d.value < 0 ? 'fill-brick' : 'fill-forest'} transition-opacity group-hover:opacity-70`}
+              />
+            )}
+          </g>
+        ))}
+      </svg>
+      <figcaption className="mt-1 flex justify-between text-[11px] font-medium" aria-hidden="true">
+        <span>{data[0]?.label}</span>
+        <span>{data[data.length - 1]?.label}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Tarjeta del resumen: un número grande, su gráfico y una aclaración corta. */
+export function Tarjeta({
+  label,
+  value,
+  hint,
+  barras,
+  actual,
+  anterior,
+  menosEsMejor,
+  children,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  barras?: Barra[];
+  actual?: number;
+  anterior?: number;
+  menosEsMejor?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-card border-2 border-beige bg-cream p-3.5 sm:p-5">
+      <p className="text-[13px] font-bold leading-[1.3]">{label}</p>
+      <p className="display mt-1 whitespace-nowrap text-[1.35rem] leading-tight sm:text-[2rem]">{value}</p>
+      {actual !== undefined && Boolean(anterior) && (
+        <p className="mt-1">
+          <Delta actual={actual} anterior={anterior!} menosEsMejor={menosEsMejor} />
+        </p>
+      )}
+      <div className="mt-auto">
+        {barras && <MiniBarras data={barras} titulo={label} />}
+        {children}
+        <p className="mt-2 text-[12px] font-medium leading-[1.4]">{hint}</p>
+      </div>
+    </div>
+  );
+}
+
 // ── Gráficos (SVG simple; al pasar el mouse muestran el detalle) ─────────────────
 
 export interface Barra {

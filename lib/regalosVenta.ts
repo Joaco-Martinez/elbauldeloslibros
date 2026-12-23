@@ -13,8 +13,8 @@ import { baulDe, codigoDe } from '@/lib/regalos';
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 
 /** Cuánto suma esta venta (0 = no corresponde). Mismas reglas que la web: transferencia y durante la promo. */
-export function regaloDeVenta(v: Pick<VentaManual, 'canal' | 'pago' | 'fecha'> & { lineas: { id: string; qty: number }[] }): number {
-  if (v.canal === 'mayorista' || v.pago !== 'transferencia') return 0;
+export function regaloDeVenta(v: Pick<VentaManual, 'canal' | 'pago' | 'fecha' | 'saga'> & { lineas: { id: string; qty: number }[] }): number {
+  if (v.canal === 'mayorista' || v.saga || v.pago !== 'transferencia') return 0;
   if (!YMD_RE.test(v.fecha) || !isNavidad(Date.parse(`${v.fecha}T12:00:00-03:00`))) return 0;
   return v.lineas.reduce((s, l) => {
     const book = getBook(l.id);
