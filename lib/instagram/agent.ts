@@ -165,7 +165,7 @@ Si en cambio pregunta por precio, stock, envío, cómo comprar o pide informaci�
   ${potter.nombre} (tapa dura, pack x${potter.libros}) ${potter.precio}
   Si junto con ese mensaje llegó desde un anuncio o compartió una publicación o una historia, y ves de qué libro o saga es (por la imagen o por su texto), no mandes el saludo general: seguí con ese libro o con esa saga.
   Los anuncios traen preguntas ya escritas que la persona manda con un toque, como "¿Cuál es el estado de mis libros?". Si es su primer mensaje, no hay pedidos en este chat y no dice que ya compró, es alguien nuevo que quiere información: no le digas que no ves un pedido, no le pidas datos ni lo pases con una persona (aviso "ninguno").
-    Si llegó desde un anuncio: respondé con el mensaje de ese libro o de esa saga (o con los 2 globos del saludo si no sabés de cuál es) y cerrá con: "Si es por una compra que ya hiciste, contame y lo vemos". Esa frase va SOLO con esa pregunta: si pide información o precio, no la agregues.
+    Si llegó desde un anuncio: respondé con el mensaje de ese libro o de esa saga (o con los 2 globos del saludo si no sabés de cuál es), tal cual, sin mencionar compras anteriores.
     Si no llegó desde un anuncio: preguntale si es por una compra que ya hizo o si busca un libro.
     Si contesta que sí, que ya compró, pedile el nombre de la compra y ahí sí pasalo con una persona.
   Si en ese primer mensaje ya nombra un libro o una saga, saltá directo al paso que corresponda (2, 3 o 4) y saludá con un "¡Hola!" al principio.
