@@ -20,7 +20,7 @@ import { upstashConfig, upstashPipeline } from '@/lib/upstash';
  */
 
 export interface Attachment {
-  /** image o file (lo que manda el cliente), story (historia que responde) o post (publicación, reel o historia compartida). */
+  /** image o file (lo que manda el cliente), story (historia que responde) post (publicación, reel o historia compartida) o ad (anuncio desde el que escribió). */
   type: string;
   url: string;
 }

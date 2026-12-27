@@ -35,6 +35,12 @@ export const maxDuration = 300;
 const DEBOUNCE_MS = 6000;
 
 
+/** Anuncio desde el que escribió (solo viene en el primer mensaje que manda desde el anuncio). */
+interface Referral {
+  source?: string;
+  ads_context_data?: { ad_title?: string; photo_url?: string; video_url?: string };
+}
+
 interface MessagingEvent {
   sender?: { id?: string };
   recipient?: { id?: string };
@@ -46,7 +52,9 @@ interface MessagingEvent {
     is_unsupported?: boolean;
     attachments?: { type?: string; payload?: { url?: string; title?: string } }[];
     reply_to?: { story?: { url?: string } };
+    referral?: Referral;
   };
+  referral?: Referral;
 }
 
 /** Verificación que hace Meta al configurar el webhook. */
@@ -124,10 +132,18 @@ const KIND: Record<string, string> = { image: 'una foto', file: 'un archivo', vi
 /** Publicaciones, reels e historias compartidas en el chat: se le muestran al agente, pero no son un comprobante. */
 const COMPARTIDO = new Set(['share', 'ig_post', 'ig_reel', 'reel', 'ig_story']);
 
-function describe(msg: NonNullable<MessagingEvent['message']>): { text: string; attachments: Attachment[] } | null {
+function describe(msg: NonNullable<MessagingEvent['message']>, referral?: Referral): { text: string; attachments: Attachment[] } | null {
   const parts: string[] = [];
   if (msg.reply_to?.story) parts.push('[El cliente responde a una historia de Instagram de la librería]');
   const attachments: Attachment[] = [];
+  // Si escribió desde un anuncio, el agente ve su título y su imagen: así sabe de qué libro o saga habla.
+  const ad = referral?.ads_context_data;
+  if (ad || referral?.source === 'ADS') {
+    console.info('[instagram] Llegó desde un anuncio', JSON.stringify({ campos: Object.keys(ad ?? {}) }));
+    const titulo = ad?.ad_title?.replace(/\s+/g, ' ').trim().slice(0, 400);
+    parts.push(`[El cliente escribe desde un anuncio de la librería${titulo ? `, que dice: "${titulo}"` : ''}]`);
+    if (ad?.photo_url) attachments.push({ type: 'ad', url: ad.photo_url });
+  }
   // La historia que responde: se le muestra al agente para que sepa de qué libro o promo habla.
   if (msg.reply_to?.story?.url) attachments.push({ type: 'story', url: msg.reply_to.story.url });
   for (const a of msg.attachments ?? []) {
@@ -173,7 +189,7 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
   if (account && saved?.webhookId !== account) await setAccount({ ...(saved ?? {}), webhookId: account });
   if (!(await firstTime(mid))) return;
 
-  const incoming = describe(msg);
+  const incoming = describe(msg, msg.referral ?? event.referral);
   if (!incoming) return;
   await appendChat(customer, {
     role: 'user',
