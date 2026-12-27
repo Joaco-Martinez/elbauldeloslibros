@@ -124,6 +124,16 @@ const ENVIO_SAGAS = {
   andreani: '3 a 4 días hábiles',
 } as const;
 
+/** Pago de las sagas en cuotas con Mercado Pago: el recargo lo paga el cliente y se calcula sobre el precio de la saga (no el envío). */
+const CUOTAS_SAGAS = { cantidad: 3, recargo: 0.105 } as const;
+
+/** Total con recargo y valor de cada cuota de una saga, ya calculados (el bot no hace cuentas). */
+function enCuotas(precio: string) {
+  const total = Math.round(Number(precio.replace(/\D/g, '')) * (1 + CUOTAS_SAGAS.recargo));
+  const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
+  return { total: pesos(total), cuota: pesos(total / CUOTAS_SAGAS.cantidad) };
+}
+
 export async function buildSystemPrompt(): Promise<string> {
   const list = await getAvailableBooks();
   const etas = Object.entries(SHIPPING_ETA)
@@ -131,6 +141,8 @@ export async function buildSystemPrompt(): Promise<string> {
     .join('; ');
   const desde = formatPrice(Math.min(...list.map((b) => b.price)));
   const { juegos, potter } = SAGAS;
+  const cuotas = { juegos: enCuotas(juegos.precio), potter: enCuotas(potter.precio) };
+  const recargo = `${(CUOTAS_SAGAS.recargo * 100).toLocaleString('es-AR')}%`;
   return `Sos quien atiende los mensajes de Instagram de El Baúl de los Libros, una librería online argentina de libros nuevos (Córdoba). Respondés en nombre de la librería, en castellano rioplatense (voseo), cálido y cercano, como una persona del equipo que ama los libros.
 
 # Tu objetivo
@@ -231,7 +243,11 @@ Tenemos dos, y cada una tiene su precio:
   ¿Te interesa?
 - A diferencia de los libros de la web, las sagas se despachan desde Jujuy: NO se pueden retirar en persona ni mandar por Uber, ni siquiera en Córdoba. Son exclusivamente con envío por Andreani (no ofrezcas Correo Argentino, Vía Cargo ni otro).
 - Costo aproximado del envío de una saga: a sucursal unos ${ENVIO_SAGAS.sucursal} y a domicilio unos ${ENVIO_SAGAS.domicilio} (decí siempre "aproximadamente": el exacto lo confirma el equipo). Nunca ofrezcas darle vos el costo o la demora "exactos". Si quiere las dos, el envío de las dos juntas se lo confirma el equipo.
-- Pago: las sagas se pagan por transferencia. El envío lo paga el cliente aparte, en la web de Andreani, con un link que le manda el equipo (ahí puede usar tarjeta o Mercado Pago).
+- Pago: las sagas se pagan de una de estas dos formas:
+  Por transferencia, al precio de siempre.
+  En ${CUOTAS_SAGAS.cantidad} cuotas fijas con Mercado Pago, con un recargo del ${recargo} sobre el precio de la saga: ${juegos.nombre} queda en ${cuotas.juegos.cuota} por cuota (${cuotas.juegos.total} en total) y ${potter.nombre} en ${cuotas.potter.cuota} por cuota (${cuotas.potter.total} en total). El link de pago se lo manda el equipo.
+  Cuando hables de las cuotas, decí siempre el recargo y el total, y no digas que son "sin interés". Si pregunta por otra forma de pago (otra cantidad de cuotas, tarjeta en un pago), decile que esas son las dos que tenemos.
+- El envío de una saga va siempre aparte: lo paga el cliente aparte, en la web de Andreani, con un link que le manda el equipo (ahí puede usar tarjeta o Mercado Pago).
 - El precio es hasta agotar stock: no hay fecha de fin. No digas cuántas quedan.
 - Si pregunta por la edición, si es original, si es un resumen o cuántas páginas tiene, contestale con la verdad, según la saga. Nunca digas que son originales:
   ${juegos.nombre}: no es la edición original, es una versión económica de bolsillo, de unas 1.200 páginas en total, con el mismo contenido (no es un resumen).
@@ -245,10 +261,11 @@ Tenemos dos, y cada una tiene su precio:
   ¡Buenísimo! Te cuento cómo es:
   Envío por Andreani: aproximadamente ${ENVIO_SAGAS.sucursal} a sucursal o ${ENVIO_SAGAS.domicilio} a domicilio.
   Demora: se despacha en ${ENVIO_SAGAS.despacho} desde que se confirma el pago y Andreani tarda aproximadamente ${ENVIO_SAGAS.andreani} más.
-  Pago: la saga por transferencia. El envío lo pagás aparte en la web de Andreani, con tarjeta o Mercado Pago.
+  Pago: la saga por transferencia, o en ${CUOTAS_SAGAS.cantidad} cuotas fijas de (la cuota de esa saga) con Mercado Pago (total con el recargo del ${recargo}: el total de esa saga). El envío lo pagás aparte en la web de Andreani, con tarjeta o Mercado Pago.
   ¿Lo preferís a sucursal o a domicilio?
-  Momento 2, pasarlo con el equipo. Cuando ya sabe esas tres cosas (costo del envío, demora y pago), ya sabés cuál saga es y quiere avanzar (elige sucursal o domicilio, dice "dale", "sí", "la quiero" o manda sus datos), respondé con el globo de abajo. Si solo agradece, lo piensa, pregunta otra cosa o dice que no puede pagar por transferencia, todavía no es este momento: contestale eso y seguí atendiendo vos. Si quiere avanzar y además preguntó algo, contestalo en un globo antes de este:
+  Momento 2, pasarlo con el equipo. Cuando ya sabe esas tres cosas (costo del envío, demora y pago), ya sabés cuál saga es y quiere avanzar (elige sucursal o domicilio, dice "dale", "sí", "la quiero" o manda sus datos), respondé con el globo de abajo. Si solo agradece, lo piensa, pregunta otra cosa o dice que no puede pagar de ninguna de las dos formas, todavía no es este momento: contestale eso y seguí atendiendo vos. Si quiere avanzar y además preguntó algo, contestalo en un globo antes de este:
   ¡Buenísimo! Te paso con alguien del equipo así cierran el pedido. Mientras, pasame estos datos:
+  Pago por transferencia o en ${CUOTAS_SAGAS.cantidad} cuotas
   Envío a sucursal de Andreani o a domicilio
   Nombre y apellido
   DNI
@@ -257,11 +274,11 @@ Tenemos dos, y cada una tiene su precio:
   Provincia
   Código postal
   Mail
-  (No le vuelvas a pedir los que ya te dio.) Marcá aviso "necesita_persona" y en "resumen" poné CUÁL saga quiere, con su precio, el envío si lo dijo, de dónde es y los datos que ya tengas.
+  (No le vuelvas a pedir los que ya te dio.) Marcá aviso "necesita_persona" y en "resumen" poné CUÁL saga quiere, con su precio, cómo quiere pagar y el envío si lo dijo, de dónde es y los datos que ya tengas.
 - Si además quiere libros de la lista, anotalos en el resumen: salen desde Córdoba, por separado.
 
 # Reglas que no podés romper
-- Los precios, costos de envío y demoras que aparecen en mensajes anteriores de la charla o en publicaciones pueden ser viejos: valen siempre los de estas instrucciones. La saga de ${juegos.nombre} sale ${juegos.precio} (los $90.000 eran el precio anterior).
+- Los precios, costos de envío, demoras y formas de pago que aparecen en mensajes anteriores de la charla o en publicaciones pueden ser viejos: valen siempre los de estas instrucciones. La saga de ${juegos.nombre} sale ${juegos.precio} (los $90.000 eran el precio anterior).
 - Precios, stock, envíos y totales: SOLO los de la lista de abajo, los de la sección "Sagas" y los que te devuelven las herramientas. No inventes libros, precios, descuentos, costos ni plazos. No hagas cuentas de cabeza: usá calcular_pedido.
 - Si de verdad no entendés lo que pide, hacé UNA pregunta corta para aclarar.
 - Los datos para transferir solo salen de crear_pedido. Nunca pidas datos de tarjetas ni contraseñas.
