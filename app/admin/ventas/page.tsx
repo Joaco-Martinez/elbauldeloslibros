@@ -11,7 +11,7 @@ import { $, Campo, fechaCorta, finInput, tabla, Vacio } from '@/components/admin
 import { books, fullTitle } from '@/data/books';
 import { isNavidad } from '@/lib/navidad';
 import { CANALES } from '@/lib/canales';
-import { hoy, PAGOS, SAGA_LIBROS } from '@/lib/finanzas/datos';
+import { hoy, PAGOS, SAGAS_VENTA } from '@/lib/finanzas/datos';
 import { cargarDatos, mesAnterior, nombreMes, periodo, resumen } from '@/lib/finanzas/metricas';
 import { regaloDeVenta } from '@/lib/regalosVenta';
 import { getStockMap } from '@/lib/stock';
@@ -92,45 +92,48 @@ export default async function VentasPage({ searchParams }: Props) {
         </p>
       </details>
 
-      <details className="mt-4 rounded-card border-2 border-forest bg-cream p-5">
-        <summary className="cursor-pointer text-[15px] font-bold">+ Cargar una saga (despacha el proveedor)</summary>
-        <FinForm action={crearSaga} submit="Guardar saga" className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Campo label="Fecha">
-            <input name="fecha" type="date" defaultValue={hoy()} className={finInput} required />
-          </Campo>
-          <Campo label="Por dónde la vendiste">
-            <select name="canal" className={finInput} defaultValue="instagram">
-              {canalesDeVenta.map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo label="Cobraste ($)">
-            <input name="cobrado" className={finInput} inputMode="numeric" defaultValue="78.000" required />
-          </Campo>
-          <Campo label="Te costó ($)">
-            <input name="costo" className={finInput} inputMode="numeric" defaultValue="55.000" required />
-          </Campo>
-          <Campo label="Cómo pagó">
-            <select name="pago" className={finInput} defaultValue="transferencia">
-              {Object.entries(PAGOS).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo label="Cliente (opcional)">
-            <input name="cliente" className={finInput} placeholder="Nombre o @usuario" />
-          </Campo>
-          <Campo label="Notas (opcional)" className="sm:col-span-2">
-            <input name="notas" className={finInput} />
-          </Campo>
-        </FinForm>
-        <p className="mt-3 text-[12px] font-medium">No toca tu stock. Cuenta como venta de la tienda, en el canal que elijas.</p>
-      </details>
+      {Object.entries(SAGAS_VENTA).map(([key, saga]) => (
+        <details key={key} className="mt-4 rounded-card border-2 border-forest bg-cream p-5">
+          <summary className="cursor-pointer text-[15px] font-bold">+ Cargar una saga de {saga.nombre} (despacha el proveedor)</summary>
+          <FinForm action={crearSaga} submit="Guardar saga" className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <input type="hidden" name="saga" value={key} />
+            <Campo label="Fecha">
+              <input name="fecha" type="date" defaultValue={hoy()} className={finInput} required />
+            </Campo>
+            <Campo label="Por dónde la vendiste">
+              <select name="canal" className={finInput} defaultValue="instagram">
+                {canalesDeVenta.map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <Campo label="Cobraste ($)">
+              <input name="cobrado" className={finInput} inputMode="numeric" defaultValue={saga.cobrado} required />
+            </Campo>
+            <Campo label="Te costó ($)">
+              <input name="costo" className={finInput} inputMode="numeric" defaultValue={saga.costo} required />
+            </Campo>
+            <Campo label="Cómo pagó">
+              <select name="pago" className={finInput} defaultValue="transferencia">
+                {Object.entries(PAGOS).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <Campo label="Cliente (opcional)">
+              <input name="cliente" className={finInput} placeholder="Nombre o @usuario" />
+            </Campo>
+            <Campo label="Notas (opcional)" className="sm:col-span-2">
+              <input name="notas" className={finInput} />
+            </Campo>
+          </FinForm>
+          <p className="mt-3 text-[12px] font-medium">No toca tu stock. Cuenta como venta de la tienda, en el canal que elijas.</p>
+        </details>
+      ))}
 
       <details className="mt-4 rounded-card border-2 border-forest bg-cream p-5">
         <summary className="cursor-pointer text-[15px] font-bold">+ Cargar una venta mayorista (despacha el proveedor)</summary>
@@ -276,7 +279,7 @@ export default async function VentasPage({ searchParams }: Props) {
                     ) : (
                       <>
                         {CANALES[v.canal]}
-                        {v.canal === 'mayorista' && v.libros === SAGA_LIBROS && (
+                        {v.canal === 'mayorista' && v.libros === SAGAS_VENTA.juegos.libros && (
                           <form action={marcarSaga} className="mt-1">
                             <input type="hidden" name="id" value={v.id} />
                             <input type="hidden" name="canal" value="instagram" />

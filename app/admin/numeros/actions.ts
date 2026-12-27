@@ -14,8 +14,8 @@ import {
   isPago,
   isPlataforma,
   newId,
-  SAGA_LIBROS,
-  SAGA_TITULO,
+  SAGAS_VENTA,
+  isSagaVenta,
   saveAjustes,
   ventasStore,
   YMD_RE,
@@ -142,6 +142,9 @@ export async function crearSaga(_p: FinState, f: FormData): Promise<FinState> {
   const pago = txt(f, 'pago');
   const cobrado = pesos(f, 'cobrado');
   const costo = pesos(f, 'costo');
+  const cual = txt(f, 'saga');
+  if (!isSagaVenta(cual)) return { error: 'Recargá la página y elegí qué saga vendiste.' };
+  const saga = SAGAS_VENTA[cual];
   if (!YMD_RE.test(fecha)) return { error: 'Elegí la fecha.' };
   if (!isCanal(canal) || canal === 'mayorista') return { error: 'Elegí por dónde la vendiste.' };
   if (!isPago(pago)) return { error: 'Elegí cómo pagó.' };
@@ -153,7 +156,7 @@ export async function crearSaga(_p: FinState, f: FormData): Promise<FinState> {
     canal,
     pago,
     cliente: txt(f, 'cliente', 120) || undefined,
-    lineas: lineasProveedor('saga', SAGA_TITULO, SAGA_LIBROS, cobrado, costo),
+    lineas: lineasProveedor(saga.lineaId, saga.titulo, saga.libros, cobrado, costo),
     envioCobrado: 0,
     notas: txt(f, 'notas', 500) || undefined,
     descontoStock: false,
@@ -162,7 +165,7 @@ export async function crearSaga(_p: FinState, f: FormData): Promise<FinState> {
   };
   await ventasStore.set(venta.id, venta);
   refrescar();
-  return { ok: true, message: `Saga cargada: $ ${cobrado.toLocaleString('es-AR')} cobrados, $ ${(cobrado - costo).toLocaleString('es-AR')} de ganancia.` };
+  return { ok: true, message: `Saga ${saga.nombre} cargada: $ ${cobrado.toLocaleString('es-AR')} cobrados, $ ${(cobrado - costo).toLocaleString('es-AR')} de ganancia.` };
 }
 
 /** Pasa a "saga" una venta que se había cargado como mayorista, o le cambia el canal a una saga. Los montos no cambian. */
@@ -173,7 +176,9 @@ export async function marcarSaga(f: FormData) {
   if (!venta || !isCanal(canal) || canal === 'mayorista') return;
   if (venta.canal !== 'mayorista' && !venta.saga) return;
   const suma = (f: (l: LineaVenta) => number) => venta.lineas.reduce((s, l) => s + f(l), 0);
-  const lineas = lineasProveedor('saga', SAGA_TITULO, suma((l) => l.qty), suma((l) => l.unitPrice * l.qty), suma((l) => l.unitCost * l.qty));
+  // Si ya era una saga se respeta cuál es; una mayorista de 5 libros pasa a Los juegos del hambre.
+  const saga = Object.values(SAGAS_VENTA).find((s) => s.lineaId === venta.lineas[0]?.id) ?? SAGAS_VENTA.juegos;
+  const lineas = lineasProveedor(saga.lineaId, saga.titulo, suma((l) => l.qty), suma((l) => l.unitPrice * l.qty), suma((l) => l.unitCost * l.qty));
   await ventasStore.set(venta.id, { ...venta, canal, saga: true, lineas });
   refrescar();
 }

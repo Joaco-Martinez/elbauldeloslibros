@@ -54,8 +54,13 @@ export interface VentaManual {
   saga?: boolean;
 }
 
-export const SAGA_TITULO = 'Saga Los juegos del hambre (despacha el proveedor)';
-export const SAGA_LIBROS = 5;
+/** Sagas que se cargan en el libro de ventas. `cobrado` y `costo` son los valores que ya vienen puestos en el formulario. */
+export const SAGAS_VENTA = {
+  juegos: { lineaId: 'saga', nombre: 'Los juegos del hambre', titulo: 'Saga Los juegos del hambre (despacha el proveedor)', libros: 5, cobrado: '78.000', costo: '55.000' },
+  potter: { lineaId: 'saga-potter', nombre: 'Harry Potter', titulo: 'Saga Harry Potter (despacha el proveedor)', libros: 7, cobrado: '135.000', costo: '102.500' },
+} as const;
+export type SagaVenta = keyof typeof SAGAS_VENTA;
+export const isSagaVenta = (v: string): v is SagaVenta => Object.hasOwn(SAGAS_VENTA, v);
 
 export const ventasStore = hashStore<VentaManual>('ventas');
 
