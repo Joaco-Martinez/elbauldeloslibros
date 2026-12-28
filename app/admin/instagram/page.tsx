@@ -8,7 +8,7 @@ import { WaveDivider } from '@/components/ui/WaveDivider';
 import { adminEnabled, isAdmin } from '@/lib/adminAuth';
 import { formatPrice } from '@/lib/formatPrice';
 import { instagramConfigured, loginMode } from '@/lib/instagram/graph';
-import { chatOrders, getAccount, getCachedUsername, getChat, isAgentOff, needsPersonList, pauseReason, recentChats } from '@/lib/instagram/store';
+import { chatOrders, getAccount, getCachedUsername, getChat, isAgentOff, needsPersonList, pauseReason, recentChats, unpaidAliasChats } from '@/lib/instagram/store';
 import { formatDateTime, stepLabel } from '@/lib/orderStatus';
 import { orderStore } from '@/lib/orderStore';
 import type { Order } from '@/lib/orderTypes';
@@ -22,7 +22,7 @@ const SHOWN = 30;
 /** Al reactivar un chat, el agente puede contestar el mensaje pendiente (tarda unos segundos). */
 export const maxDuration = 300;
 
-export default async function AdminInstagramPage({ searchParams }: { searchParams: Promise<{ conexion?: string }> }) {
+export default async function AdminInstagramPage({ searchParams }: { searchParams: Promise<{ conexion?: string; alias?: string }> }) {
   if (!adminEnabled() || !(await isAdmin())) {
     return (
       <Shell>
@@ -33,7 +33,11 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
 
   const off = await isAgentOff();
   const account = await getAccount();
-  const conexion = (await searchParams).conexion;
+  const { conexion, alias } = await searchParams;
+  // Se busca solo cuando lo piden: recorre todas las charlas guardadas.
+  const sinPagar = alias
+    ? await Promise.all((await unpaidAliasChats()).map(async (c) => ({ ...c, user: await getCachedUsername(c.id) })))
+    : null;
   const conexionOk = conexion?.startsWith('ok:');
   const conexionText = conexion?.replace(/^(ok|error):/, '');
   const forcedOff = process.env.IG_AGENTE_APAGADO === '1';
@@ -186,6 +190,54 @@ export default async function AdminInstagramPage({ searchParams }: { searchParam
         </Link>{' '}
         con la etiqueta Instagram.
       </p>
+
+      <section id="alias" aria-labelledby="alias-title" className="mt-10 scroll-mt-6">
+        <h2 id="alias-title" className="display t-category text-rust">
+          Pasaste el alias y no pagaron{sinPagar && <span className="text-ink"> ({sinPagar.length})</span>}
+        </h2>
+        <p className="mt-2 text-[13px] font-medium">
+          Charlas de los últimos 7 días sin comprobante ni pago confirmado después del alias. Revisá cada una antes de escribirle.{' '}
+          {!sinPagar && (
+            <Link href="/admin/instagram?alias=1#alias" className="font-bold underline underline-offset-2">
+              Buscarlos
+            </Link>
+          )}
+        </p>
+        {sinPagar && (
+          <ul className="mt-4 divide-y-2 divide-beige rounded-card border-2 border-beige">
+            {sinPagar.map((c) => (
+              <li key={c.id} className="space-y-2 px-4 py-4 text-[13px] md:px-5">
+                <p className="text-[15px] font-bold">
+                  {c.user?.startsWith('@') ? (
+                    <a href={`https://www.instagram.com/${c.user.slice(1)}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                      {c.user} ↗
+                    </a>
+                  ) : (
+                    (c.user ?? `Cliente ${c.id.slice(-6)}`)
+                  )}
+                </p>
+                <p className="font-medium">
+                  Alias enviado el {formatDateTime(new Date(c.aliasAt).toISOString())} ·{' '}
+                  {c.respondio ? 'escribió después, pero no mandó comprobante' : 'no respondió más'}
+                </p>
+                <details>
+                  <summary className="cursor-pointer font-bold underline underline-offset-2">Ver charla ({c.turns.length} mensajes)</summary>
+                  <ol className="mt-2 space-y-2 rounded-card bg-beige px-4 py-3">
+                    {c.turns.map((t, i) => (
+                      <li key={i} className="whitespace-pre-line">
+                        <span className="font-bold">{t.role === 'user' ? 'Cliente' : t.manual ? 'Baúl (a mano)' : 'Baúl (agente)'}</span>{' '}
+                        <span className="text-[11px] font-medium">{formatDateTime(new Date(t.at).toISOString())}</span>
+                        {'\n'}
+                        {t.text}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <h2 className="display t-category mt-10 text-rust">Chats recientes.</h2>
       {chats.length === 0 ? (

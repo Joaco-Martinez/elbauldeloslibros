@@ -218,6 +218,34 @@ export async function recentChats(limit = 50): Promise<{ id: string; at: number 
   return out;
 }
 
+/** Charlas de los últimos 7 días donde se pasó el alias y después no llegó un comprobante ni se confirmó el pago. */
+export async function unpaidAliasChats(): Promise<{ id: string; turns: ChatTurn[]; aliasAt: number; respondio: boolean }[]> {
+  const ids = (await recentChats(1000)).filter((c) => c.at > Date.now() - CHAT_TTL * 1000).map((c) => c.id);
+  const lotes: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) lotes.push(ids.slice(i, i + 100));
+  const raws = (await Promise.all(lotes.map((l) => run(l.map((id) => ['GET', `ig:chat:${id}`]))))).flat();
+  return raws
+    .flatMap((raw, i) => {
+      if (typeof raw !== 'string') return [];
+      let turns: ChatTurn[];
+      try {
+        turns = JSON.parse(raw) as ChatTurn[];
+      } catch {
+        return [];
+      }
+      const at = turns.findLastIndex((t) => t.role === 'assistant' && /\b(alias|c[bv]u)\b\s*:|\b\d{22}\b|\bbaul\.arq\b/i.test(t.text));
+      if (at < 0) return [];
+      const despues = turns.slice(at + 1);
+      const pago = despues.some((t) =>
+        t.role === 'user'
+          ? t.attachments?.some((a) => a.type === 'image' || a.type === 'file')
+          : /confirmamos (tu|el) pago|pago confirmado|recibimos (tu|el) pago/i.test(t.text),
+      );
+      return pago ? [] : [{ id: ids[i], turns, aliasAt: turns[at].at, respondio: despues.some((t) => t.role === 'user') }];
+    })
+    .sort((a, b) => b.aliasAt - a.aliasAt);
+}
+
 export async function setUsername(id: string, username: string) {
   await run([['SET', `ig:usuario:${id}`, username, 'EX', 30 * DAY]]);
 }
