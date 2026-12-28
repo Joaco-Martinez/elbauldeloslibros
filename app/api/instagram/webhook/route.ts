@@ -129,6 +129,9 @@ export async function POST(request: Request) {
 
 const KIND: Record<string, string> = { image: 'una foto', file: 'un archivo', video: 'un video', audio: 'un audio', share: 'una publicación', ig_post: 'una publicación', ig_reel: 'un reel', reel: 'un reel', ig_story: 'una historia', template: 'una tarjeta' };
 
+/** Lo que mandás vos a mano sin texto: fotos, videos, audios y archivos. */
+const A_MANO = new Set(['image', 'video', 'audio', 'file']);
+
 /** Publicaciones, reels e historias compartidas en el chat: se le muestran al agente, pero no son un comprobante. */
 const COMPARTIDO = new Set(['share', 'ig_post', 'ig_reel', 'reel', 'ig_story']);
 
@@ -176,13 +179,15 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
     const pending = await getPending(customer);
     if (pending && msg.text?.trim() && pending.includes(msg.text.trim())) return; // eco del agente
     // Carteles que mete Instagram solo (por ejemplo, "¿esta conversación es buena para tu negocio?"): no los mandaste vos,
-    // así que no pausan el chat. Una foto o un audio tuyo sí trae adjunto.
-    if (!msg.text?.trim() && (msg.is_unsupported || !msg.attachments?.length)) {
-      console.info('[instagram] Cartel de Instagram ignorado', JSON.stringify({ campos: Object.keys(msg) }));
+    // así que no pausan el chat. A veces llegan con un adjunto de otro tipo: sin texto, solo cuenta como tuyo lo que está en A_MANO.
+    const tipos = (msg.attachments ?? []).map((a) => a.type ?? 'sin tipo');
+    const adjunto = tipos.find((t) => A_MANO.has(t));
+    if (!msg.text?.trim() && (msg.is_unsupported || !adjunto)) {
+      console.info('[instagram] Cartel de Instagram ignorado', JSON.stringify({ campos: Object.keys(msg), tipos }));
       return;
     }
     // Lo mandaste vos a mano: el agente se calla en ese chat.
-    await pause(customer, pauseHours(), 'respuesta manual');
+    await pause(customer, pauseHours(), msg.text?.trim() ? 'respuesta manual' : `respuesta manual: ${KIND[adjunto ?? ''] ?? adjunto}`);
     if (msg.text?.trim()) await appendChat(customer, { role: 'assistant', text: msg.text.trim(), at: Date.now(), manual: true });
     return;
   }
