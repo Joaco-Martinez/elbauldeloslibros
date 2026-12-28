@@ -175,6 +175,12 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
     if (!customer || (await isOwn(mid))) return;
     const pending = await getPending(customer);
     if (pending && msg.text?.trim() && pending.includes(msg.text.trim())) return; // eco del agente
+    // Carteles que mete Instagram solo (por ejemplo, "¿esta conversación es buena para tu negocio?"): no los mandaste vos,
+    // así que no pausan el chat. Una foto o un audio tuyo sí trae adjunto.
+    if (!msg.text?.trim() && (msg.is_unsupported || !msg.attachments?.length)) {
+      console.info('[instagram] Cartel de Instagram ignorado', JSON.stringify({ campos: Object.keys(msg) }));
+      return;
+    }
     // Lo mandaste vos a mano: el agente se calla en ese chat.
     await pause(customer, pauseHours(), 'respuesta manual');
     if (msg.text?.trim()) await appendChat(customer, { role: 'assistant', text: msg.text.trim(), at: Date.now(), manual: true });
