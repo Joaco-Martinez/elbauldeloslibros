@@ -1,3 +1,4 @@
+import { diasHabiles } from '@/lib/diasHabiles';
 import type Anthropic from '@anthropic-ai/sdk';
 import { fullTitle, getBook } from '@/data/books';
 import { loadCatalog } from '@/lib/catalog';
@@ -374,10 +375,12 @@ export async function chatOrdersSummary(chatId: string, origin: string): Promise
             : 'esperando la transferencia y el comprobante'
           : 'esperando el pago con Mercado Pago'
         : { pago_confirmado: 'pago confirmado', preparando: 'preparando el paquete', enviado: 'enviado', entregado: 'entregado', cancelado: 'cancelado' }[o.status];
+    const pagado = o.history.find((e) => e.status === 'pago_confirmado')?.at;
+    const pago = pagado ? ` · pago confirmado el ${new Date(pagado).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Cordoba' })} (pasaron ${diasHabiles(new Date(pagado).getTime(), Date.now())} días hábiles)` : '';
     const tracking = o.shipping.tracking ? ` · seguimiento del correo: ${o.shipping.carrier ?? ''} ${o.shipping.tracking}` : '';
     return `- Código ${o.codigo ?? o.id} (${new Date(o.createdAt).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Cordoba' })}): ${o.lines
       .map((l) => `${l.qty}× ${l.title}`)
-      .join(', ')} · ${DELIVERY_LABEL[o.delivery ?? 'envio']} · ${o.method} · total ${formatPrice(o.total)} · ${estado}${tracking} · link: ${trackingUrl(origin, o.id, o.token)}${
+      .join(', ')} · ${DELIVERY_LABEL[o.delivery ?? 'envio']} · ${o.method} · total ${formatPrice(o.total)} · ${estado}${pago}${tracking} · link: ${trackingUrl(origin, o.id, o.token)}${
       o.method === 'mercadopago' && o.status === 'recibido' && o.mpInitPoint ? ` · link de pago: ${o.mpInitPoint}` : ''
     }`;
   });
