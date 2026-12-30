@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 
-export type StickerVariant = 'sun' | 'checker' | 'pinwheel' | 'flower';
+/** star, holly y gift: los de Navidad (lib/navidad.ts). */
+export type StickerVariant = 'sun' | 'checker' | 'pinwheel' | 'flower' | 'star' | 'holly' | 'gift';
 
 interface StickerProps {
   variant: StickerVariant;
@@ -43,6 +44,10 @@ const ring = (count: number, dist: number) =>
   });
 
 const SUN = starPoints(12, 44, 32);
+const STAR = starPoints(5, 46, 20);
+const STAR_IN = starPoints(5, 30, 13);
+// Hoja de acebo: punta afilada con bordes ondulados (apunta hacia la derecha; se rota para cada hoja).
+const HOLLY_LEAF = 'M50,50 C55,40 62,44 66,36 C70,42 76,38 82,32 C82,40 88,44 94,46 C88,50 88,56 94,62 C86,62 82,66 82,74 C76,68 70,70 66,64 C62,58 56,60 50,50 Z';
 const PETALS_8 = ring(8, 27);
 const PETALS_5 = ring(5, 21);
 
@@ -94,6 +99,47 @@ function Shape({ variant, plain }: { variant: StickerVariant; plain: boolean }) 
             <path key={i} d={wedge(i, 8, 36)} style={i % 2 === 0 ? C.cream : C.orange} />
           ))}
           <circle cx="50" cy="50" r="5" style={C.cream} />
+        </>
+      );
+    case 'star':
+      return (
+        <>
+          {outline && <polygon points={STAR} style={C.cream} stroke="var(--color-cream)" strokeWidth="12" strokeLinejoin="round" />}
+          <polygon points={STAR} style={C.mustard} stroke="var(--color-mustard)" strokeWidth="5" strokeLinejoin="round" />
+          <polygon points={STAR_IN} style={C.cream} opacity="0.55" />
+        </>
+      );
+    case 'holly':
+      return (
+        <>
+          {outline && (
+            <g style={C.cream} stroke="var(--color-cream)" strokeWidth="10" strokeLinejoin="round">
+              <path d={HOLLY_LEAF} transform="rotate(200 50 50) translate(2 0)" />
+              <path d={HOLLY_LEAF} transform="rotate(-20 50 50) translate(2 0)" />
+              <circle cx="44" cy="40" r="11" />
+              <circle cx="58" cy="38" r="11" />
+              <circle cx="51" cy="52" r="11" />
+            </g>
+          )}
+          <path d={HOLLY_LEAF} fill="var(--color-leaf)" transform="rotate(200 50 50) translate(2 0)" />
+          <path d={HOLLY_LEAF} fill="var(--color-moss)" transform="rotate(-20 50 50) translate(2 0)" />
+          <circle cx="44" cy="40" r="9" style={C.rust} />
+          <circle cx="58" cy="38" r="9" style={C.rust} />
+          <circle cx="51" cy="52" r="9" style={C.rust} />
+          <circle cx="41" cy="37" r="2.5" style={C.cream} opacity="0.7" />
+        </>
+      );
+    case 'gift':
+      return (
+        <>
+          {outline && <rect x="8" y="26" width="84" height="70" rx="10" style={C.cream} />}
+          {outline && <circle cx="38" cy="24" r="16" style={C.cream} />}
+          {outline && <circle cx="62" cy="24" r="16" style={C.cream} />}
+          <rect x="14" y="32" width="72" height="58" rx="7" style={C.rust} />
+          <rect x="14" y="32" width="72" height="16" rx="5" fill="var(--color-brick)" />
+          <rect x="44" y="32" width="12" height="58" style={C.mustard} />
+          <path d="M50,32 C40,10 22,16 30,28 C33,32 44,32 50,32 Z" fill="none" stroke="var(--color-mustard)" strokeWidth="7" strokeLinejoin="round" />
+          <path d="M50,32 C60,10 78,16 70,28 C67,32 56,32 50,32 Z" fill="none" stroke="var(--color-mustard)" strokeWidth="7" strokeLinejoin="round" />
         </>
       );
     case 'flower':

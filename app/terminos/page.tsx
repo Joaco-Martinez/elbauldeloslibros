@@ -1,3 +1,4 @@
+import { pageSeo } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalLayout } from '@/components/legal/LegalLayout';
@@ -8,6 +9,7 @@ import { CONSUMER_DEFENSE_URL, LEGAL, WHATSAPP_DISPLAY, WITHDRAWAL_DAYS, whatsap
 export const metadata: Metadata = {
   title: 'Términos y condiciones',
   description: 'Condiciones de compra de El Baul de los Libros: precios, pagos, envíos, reservas y arrepentimiento.',
+  ...pageSeo('/terminos'),
 };
 
 export default function TerminosPage() {

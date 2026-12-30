@@ -12,6 +12,8 @@ interface OrderStore {
   save(order: Order): Promise<void>;
   get(id: string): Promise<Order | null>;
   list(limit?: number): Promise<Order[]>;
+  /** Pedido por su código corto (ver lib/orderCode.ts). */
+  getByCode(code: string): Promise<Order | null>;
 }
 
 function upstashStore(cfg: { url: string; token: string }): OrderStore {
@@ -20,9 +22,16 @@ function upstashStore(cfg: { url: string; token: string }): OrderStore {
       await upstashPipeline(cfg, [
         ['SET', `order:${order.id}`, JSON.stringify(order)],
         ['ZADD', 'orders', Date.parse(order.createdAt), order.id],
+        ...(order.codigo ? [['SET', `codigo:${order.codigo}`, order.id]] : []),
       ]);
     },
     async get(id) {
+      const [raw] = await upstashPipeline(cfg, [['GET', `order:${id}`]]);
+      return typeof raw === 'string' ? (JSON.parse(raw) as Order) : null;
+    },
+    async getByCode(code) {
+      const [id] = await upstashPipeline(cfg, [['GET', `codigo:${code}`]]);
+      if (typeof id !== 'string') return null;
       const [raw] = await upstashPipeline(cfg, [['GET', `order:${id}`]]);
       return typeof raw === 'string' ? (JSON.parse(raw) as Order) : null;
     },
@@ -68,6 +77,9 @@ function fileStore(file: string): OrderStore {
       return Object.values(await readAll())
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(0, limit);
+    },
+    async getByCode(code) {
+      return Object.values(await readAll()).find((o) => o.codigo === code) ?? null;
     },
   };
 }

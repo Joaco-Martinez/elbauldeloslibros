@@ -16,6 +16,8 @@ import { opinionUrl } from '@/lib/receipt';
 import { REVIEW_AFTER_DAYS } from '@/lib/reviewRequests';
 import { etaInfo, formatDateTime, stepLabel } from '@/lib/orderStatus';
 import { orderStore } from '@/lib/orderStore';
+import { pauseReason } from '@/lib/instagram/store';
+import { ChatPauseForm } from '@/components/admin/ChatPauseForm';
 
 export const metadata: Metadata = { title: 'Pedido', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -39,6 +41,7 @@ export default async function AdminPedidoPage({ params }: { params: Promise<{ id
       : null;
   const reminder = order.status === 'recibido' ? customerWhatsappUrl(order.customer.telefono, paymentReminderText(order)) : null;
   const trackingPath = `/pedido/${encodeURIComponent(order.id)}?t=${order.token}`;
+  const igPaused = order.instagram ? await pauseReason(order.instagram.chatId) : null;
 
   return (
     <>
@@ -65,6 +68,24 @@ export default async function AdminPedidoPage({ params }: { params: Promise<{ id
               Vista previa del mail
             </a>
           </div>
+
+          {order.codigo && (
+            <p className="mt-4 text-[13px] font-medium">
+              Código para el cliente: <span className="font-bold tracking-[0.15em]">{order.codigo}</span> (lo ve en /seguimiento)
+            </p>
+          )}
+
+          {order.instagram && (
+            <div className="mt-6 space-y-3 rounded-card bg-beige px-5 py-4 text-[14px]">
+              <p className="font-bold">
+                📸 Pedido armado por el agente de Instagram{order.instagram.usuario ? ` con ${order.instagram.usuario}` : ''}.{' '}
+                <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                  Abrir Instagram ↗
+                </a>
+              </p>
+              <ChatPauseForm chatId={order.instagram.chatId} paused={igPaused} orderId={order.id} />
+            </div>
+          )}
 
           {(alert || reminder) && (
             <div
@@ -119,6 +140,34 @@ export default async function AdminPedidoPage({ params }: { params: Promise<{ id
                     </button>
                   </form>
                 </>
+              )}
+            </div>
+          )}
+
+          {/* Comprobante de transferencia subido desde la web. */}
+          {order.method === 'transferencia' && (
+            <div
+              className={`mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-card px-5 py-4 text-[14px] ${
+                order.receiptAt ? 'bg-forest text-cream' : 'bg-beige'
+              }`}
+            >
+              {order.receiptAt ? (
+                <>
+                  <p className="font-bold">✓ Subió el comprobante el {formatDateTime(order.receiptAt)}.</p>
+                  <a
+                    href={`/api/admin/comprobante/${encodeURIComponent(order.id)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn h-10 bg-mustard px-4 text-[13px] text-forest"
+                  >
+                    Ver comprobante
+                  </a>
+                  <p className="w-full text-[13px] font-medium">
+                    Fijate que la plata haya entrado y pasá el pedido a &quot;Pago confirmado&quot;.
+                  </p>
+                </>
+              ) : (
+                <p className="font-bold">Todavía no mandó el comprobante (ni por la web ni por Instagram; puede habértelo mandado por WhatsApp).</p>
               )}
             </div>
           )}

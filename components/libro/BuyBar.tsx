@@ -8,15 +8,28 @@ interface BuyBarProps {
   title: string;
   price: string;
   transferPrice: string;
+  /** Navidad: regalo que suma pagando con transferencia (si viene, se muestra precio único + regalo). */
+  regalo?: string;
   /** id del bloque con el botón principal: la barra aparece cuando quedó arriba, fuera de pantalla. */
   watchId: string;
 }
 
 /** Barra fija abajo con título, precio y botón, para comprar sin volver a subir. */
-export function BuyBar({ bookId, title, price, transferPrice, watchId }: BuyBarProps) {
+export function BuyBar({ bookId, title, price, transferPrice, regalo, watchId }: BuyBarProps) {
   const [ctaPassed, setCtaPassed] = useState(false);
   const [footerVisible, setFooterVisible] = useState(false);
-  const visible = ctaPassed && !footerVisible;
+  // En celular la barra está desde que carga (el botón principal queda más abajo de la primera pantalla);
+  // en compu aparece cuando el botón principal ya pasó.
+  const [isPhone, setIsPhone] = useState(false);
+  const visible = (isPhone || ctaPassed) && !footerVisible;
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsPhone(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     const target = document.getElementById(watchId);
@@ -46,13 +59,18 @@ export function BuyBar({ bookId, title, price, transferPrice, watchId }: BuyBarP
       <div className="container-site flex items-center justify-between gap-4 py-3">
         <div className="min-w-0">
           <p className="truncate text-[14px] font-bold md:text-[15px]">{title}</p>
-          <p className="text-[12px] font-medium md:text-[13px]">
-            {price}
-            <span className="hidden sm:inline">
-              {' '}
-              · <span className="font-bold text-mustard">{transferPrice} con transferencia</span>
-            </span>
-          </p>
+          {/* Igual que en la ficha: grande el de transferencia, después el de Mercado Pago. */}
+          {regalo ? (
+            <p className="text-[12px] font-medium md:text-[13px]">
+              <span className="font-bold text-mustard">{price}</span>
+              <span> · +{regalo} de regalo con transferencia</span>
+            </p>
+          ) : (
+            <p className="text-[12px] font-medium md:text-[13px]">
+              <span className="font-bold text-mustard">{transferPrice} con transferencia</span>
+              <span className="hidden sm:inline"> · {price} con Mercado Pago</span>
+            </p>
+          )}
         </div>
         <AddToCartButton bookId={bookId} size="bar" className="shrink-0" />
       </div>

@@ -28,6 +28,20 @@ export function OrderSummary({ order, showContact = false }: { order: Order; sho
             <dd className="font-bold">−{formatPrice(order.discount)}</dd>
           </div>
         )}
+        {order.canje && (
+          <div className="flex justify-between gap-4 text-mustard">
+            <dt className="font-bold">
+              Regalo: {order.canje.titulo}
+              {/* Panel: de qué baúl salió (usa {costo} de regalos). */}
+              {showContact && (
+                <span className="block text-[12px] font-medium text-cream">
+                  Usó {formatPrice(order.canje.costo)} del baúl de {order.canje.email}
+                </span>
+              )}
+            </dt>
+            <dd className="font-bold">−{formatPrice(order.canje.descuento)}</dd>
+          </div>
+        )}
         {(order.shippingCost ?? 0) > 0 && (
           <div className="flex justify-between gap-4">
             <dt className="font-medium">{DELIVERY_LABEL[delivery]}</dt>
@@ -42,6 +56,12 @@ export function OrderSummary({ order, showContact = false }: { order: Order; sho
           <dt className="font-bold">Total</dt>
           <dd className="display text-[2rem]">{formatPrice(order.total)}</dd>
         </div>
+        {(order.regalo ?? 0) > 0 && order.status !== 'cancelado' && (
+          <div className="flex justify-between gap-4 text-mustard">
+            <dt className="font-bold">Regalo de Navidad que suma</dt>
+            <dd className="font-bold">+{formatPrice(order.regalo ?? 0)}</dd>
+          </div>
+        )}
       </dl>
       <div className="mt-5 border-t-2 border-leaf pt-5 text-[13px] font-medium leading-[1.5]">
         <p className="font-bold">

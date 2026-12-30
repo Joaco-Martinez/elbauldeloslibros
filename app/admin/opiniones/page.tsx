@@ -8,7 +8,12 @@ import { StarRating } from '@/components/ui/StarRating';
 import { WaveDivider } from '@/components/ui/WaveDivider';
 import { isAdmin } from '@/lib/adminAuth';
 import { formatDateTime } from '@/lib/orderStatus';
-import { feedbackStore, type ReviewStatus } from '@/lib/reviews';
+import { feedbackStore, type Feedback, type ReviewStatus } from '@/lib/reviews';
+
+/** Pedido de la web → su ficha; venta a mano → su fila en el libro de ventas. */
+const origenHref = (f: Feedback) =>
+  f.canalVenta ? `/admin/ventas?p=${f.createdAt.slice(0, 7)}#${encodeURIComponent(f.orderId)}` : `/admin/pedidos/${encodeURIComponent(f.orderId)}`;
+const origenLabel = (f: Feedback) => (f.canalVenta ? `Venta por ${f.canalVenta}` : f.orderId);
 
 export const metadata: Metadata = { title: 'Opiniones', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -91,7 +96,7 @@ export default async function OpinionesPage() {
           </div>
 
           <p className="mt-6 max-w-[72ch] text-[13px] font-medium">
-            Solo opinan compradores reales (con el link de su pedido entregado). Aprobá según si son reales y respetuosas,
+            Solo opinan compradores reales: los de la web con el link de su pedido entregado, y los de Facebook, Instagram o WhatsApp con el link que copiás en el Libro de ventas. Aprobá según si son reales y respetuosas,
             no según si hablan bien: publicar solo las buenas se considera publicidad engañosa.
           </p>
 
@@ -107,8 +112,8 @@ export default async function OpinionesPage() {
                   {b.text ? <p className="mt-2 text-[14px] font-medium">“{b.text}”</p> : <p className="mt-2 text-[13px] italic">Sin comentario.</p>}
                   <p className="mt-2 text-[12px] font-medium">
                     {f.nombre}, {f.ciudad} · {formatDateTime(f.createdAt)} ·{' '}
-                    <Link href={`/admin/pedidos/${encodeURIComponent(f.orderId)}`} className="font-bold underline">
-                      {f.orderId}
+                    <Link href={origenHref(f)} className="font-bold underline">
+                      {origenLabel(f)}
                     </Link>
                   </p>
                   <Moderation action={setBookReviewStatus} hidden={{ orderId: f.orderId, bookId: b.bookId }} status={b.status} />
@@ -128,8 +133,8 @@ export default async function OpinionesPage() {
                   {f.store.text ? <p className="mt-2 text-[14px] font-medium">“{f.store.text}”</p> : <p className="mt-2 text-[13px] italic">Sin comentario.</p>}
                   <p className="mt-2 text-[12px] font-medium">
                     {f.nombre}, {f.ciudad} · {formatDateTime(f.createdAt)} ·{' '}
-                    <Link href={`/admin/pedidos/${encodeURIComponent(f.orderId)}`} className="font-bold underline">
-                      {f.orderId}
+                    <Link href={origenHref(f)} className="font-bold underline">
+                      {origenLabel(f)}
                     </Link>
                   </p>
                   {f.store.allowPublish && f.store.text ? (

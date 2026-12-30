@@ -38,15 +38,26 @@ function Stars({ name, legend, value, onChange }: { name: string; legend: ReactN
   );
 }
 
+const inputClass =
+  'h-12 w-full rounded-[14px] border-[1.5px] border-ink bg-cream px-4 text-[15px] font-medium text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-forest';
+
+/**
+ * Formulario de opinión. Con `orderId` es un pedido de la web (nombre y ciudad salen del pedido).
+ * Con `ventaId` es una venta cargada a mano (Facebook, Instagram…): pide nombre y ciudad.
+ */
 export function OpinionForm({
   orderId,
+  ventaId,
   token,
   books,
 }: {
-  orderId: string;
+  orderId?: string;
+  ventaId?: string;
   token: string;
   books: { id: string; title: string; cover: ReactNode }[];
 }) {
+  const [nombre, setNombre] = useState('');
+  const [ciudad, setCiudad] = useState('');
   const [bookRatings, setBookRatings] = useState<Record<string, number>>({});
   const [bookTexts, setBookTexts] = useState<Record<string, string>>({});
   const [storeRating, setStoreRating] = useState(0);
@@ -60,6 +71,10 @@ export function OpinionForm({
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (ventaId && (!nombre.trim() || !ciudad.trim())) {
+      setError('Contanos tu nombre y tu ciudad.');
+      return;
+    }
     if (!storeRating) {
       setError('Elegí cuántas estrellas le das a la tienda.');
       return;
@@ -71,7 +86,10 @@ export function OpinionForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId,
+          ventaId,
           token,
+          nombre,
+          ciudad,
           books: books.map((b) => ({ bookId: b.id, rating: bookRatings[b.id] ?? 0, text: bookTexts[b.id] ?? '' })),
           store: { rating: storeRating, text: storeText, allowPublish },
           suggestion,
@@ -104,6 +122,22 @@ export function OpinionForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-10" style={{ '--ring': 'var(--color-forest)' } as CSSProperties}>
+      {ventaId && (
+        <section aria-labelledby="op-vos" className="grid gap-4 sm:grid-cols-2">
+          <h2 id="op-vos" className="sr-only">
+            Tus datos
+          </h2>
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-bold">Tu nombre</span>
+            <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} autoComplete="given-name" required className={inputClass} />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-bold">Tu ciudad</span>
+            <input value={ciudad} onChange={(e) => setCiudad(e.target.value)} maxLength={60} autoComplete="address-level2" required className={inputClass} />
+          </label>
+          <p className="text-[13px] font-medium sm:col-span-2">En la web se muestra solo tu nombre de pila y tu ciudad.</p>
+        </section>
+      )}
       {books.length > 0 && (
         <section aria-labelledby="op-libros">
           <h2 id="op-libros" className="display t-category text-rust">
