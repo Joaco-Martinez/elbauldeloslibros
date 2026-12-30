@@ -21,10 +21,7 @@ export interface BookReview {
 }
 
 export interface Feedback {
-  /** Pedido de la web (BDL-…) o venta cargada a mano (V-…). */
   orderId: string;
-  /** Si es de una venta cargada a mano: el canal (ej. "Facebook"). */
-  canalVenta?: string;
   createdAt: string;
   /** Nombre de pila y ciudad: lo único que se muestra en público. */
   nombre: string;
@@ -123,31 +120,4 @@ export async function storeTestimonials(): Promise<PublicReview[]> {
   return all
     .filter((f) => f.store.allowPublish && f.store.status === 'aprobada' && f.store.text)
     .map((f) => ({ rating: f.store.rating, text: f.store.text, nombre: f.nombre, ciudad: f.ciudad, createdAt: f.createdAt }));
-}
-
-export interface HomeReview extends PublicReview {
-  bookId: string;
-  /** Título con el que opinó (incluye la edición). */
-  title: string;
-}
-
-/** Últimas reseñas de libros aprobadas, de cualquier libro (también de los agotados), con el total y el promedio: para el Inicio. */
-export async function latestBookReviews(limit = 6): Promise<{ reviews: HomeReview[]; total: number; average: number | null }> {
-  const all = await feedbackStore.list().catch(() => [] as Feedback[]);
-  const aprobadas = all.flatMap((f) =>
-    f.books
-      .filter((b) => b.status === 'aprobada')
-      .map((b) => ({
-        bookId: b.bookId,
-        title: b.title,
-        rating: b.rating,
-        text: b.text,
-        nombre: f.nombre,
-        ciudad: f.ciudad,
-        createdAt: f.createdAt,
-      })),
-  );
-  const total = aprobadas.length;
-  const average = total ? Math.round((aprobadas.reduce((s, r) => s + r.rating, 0) / total) * 10) / 10 : null;
-  return { reviews: aprobadas.slice(0, limit), total, average };
 }

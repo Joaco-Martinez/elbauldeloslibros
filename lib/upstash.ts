@@ -1,8 +1,7 @@
 /** Cliente mínimo de Upstash Redis por REST (sin dependencias). */
 export function upstashConfig() {
-  // KV_REST_API_*: nombres que carga la integración de Upstash desde Vercel → Storage.
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   return url && token ? { url: url.replace(/\/$/, ''), token } : null;
 }
 

@@ -22,8 +22,7 @@ export function Footer() {
               <li key={link.href}>
                 <Link href={link.href} {...externalProps(link)} className="focus-ring rounded-sm font-medium hover:underline">
                   {link.label}
-                  {link.external && <span aria-hidden="true"> ↗</span>}
-                  {link.external && <span className="sr-only"> (se abre en otra pestaña)</span>}
+                  {link.external && <span className="sr-only"> (abre WhatsApp)</span>}
                 </Link>
               </li>
             ))}
@@ -44,11 +43,6 @@ export function Footer() {
           Botón de arrepentimiento
         </Link>
         <ul className="flex flex-wrap gap-x-5 gap-y-2 font-medium">
-          <li>
-            <Link href="/seguimiento" className="focus-ring rounded-sm font-bold hover:underline">
-              Seguí tu pedido
-            </Link>
-          </li>
           <li>
             <Link href="/cambios-y-devoluciones" className="focus-ring rounded-sm hover:underline">
               Cambios y devoluciones

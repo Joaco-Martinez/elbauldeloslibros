@@ -1,4 +1,3 @@
-import { pageSeo } from '@/lib/seo';
 import type { Metadata } from 'next';
 import { LegalLayout } from '@/components/legal/LegalLayout';
 import { BRAND } from '@/lib/nav';
@@ -7,7 +6,6 @@ import { LEGAL, WHATSAPP_DISPLAY, whatsappUrl } from '@/lib/site';
 export const metadata: Metadata = {
   title: 'Política de privacidad',
   description: 'Qué datos guardamos cuando comprás en El Baul de los Libros, para qué y cómo pedir que los borremos.',
-  ...pageSeo('/privacidad'),
 };
 
 export default function PrivacidadPage() {
@@ -70,22 +68,10 @@ export default function PrivacidadPage() {
       </p>
 
       <h2>Cookies</h2>
-      {/* El texto depende de si la medición está activada (variables NEXT_PUBLIC_GA_ID / NEXT_PUBLIC_META_PIXEL_ID). */}
-      {process.env.NEXT_PUBLIC_GA_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID ? (
-        <p>
-          Tu navegador guarda tu carrito para que no lo pierdas si cerrás la página. Además usamos
-          {process.env.NEXT_PUBLIC_GA_ID && ' Google Analytics'}
-          {process.env.NEXT_PUBLIC_GA_ID && process.env.NEXT_PUBLIC_META_PIXEL_ID && ' y'}
-          {process.env.NEXT_PUBLIC_META_PIXEL_ID && ' el píxel de Meta (Facebook e Instagram)'} para medir cuántas personas
-          visitan la tienda y qué libros miran o compran, sin guardar tu nombre ni tus datos de contacto. Podés bloquearlas
-          desde la configuración de tu navegador.
-        </p>
-      ) : (
-        <p>
-          No usamos cookies de publicidad ni de seguimiento. Tu navegador guarda tu carrito para que no lo pierdas si cerrás
-          la página.
-        </p>
-      )}
+      <p>
+        No usamos cookies de publicidad ni de seguimiento. Tu navegador guarda tu carrito para que no lo pierdas si cerrás
+        la página.
+      </p>
 
       <h2>Tus derechos</h2>
       <p>

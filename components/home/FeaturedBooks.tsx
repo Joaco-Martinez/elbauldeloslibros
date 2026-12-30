@@ -18,8 +18,7 @@ const FEW_COPIES = 5;
  * Mientras no haya ventas suficientes se llama "Elegidos de <mes>" (no dice "más vendidos" si no es cierto).
  * Urgencia, siempre con datos reales: días que quedan del mes y "¡Quedan X!" según el stock.
  */
-/** `next`: color de la sección que sigue (para la onda de abajo). */
-export async function FeaturedBooks({ next = 'cream' }: { next?: 'cream' | 'forest' } = {}) {
+export async function FeaturedBooks() {
   const stock = await getStockMap();
   const available = oneCardPerTitle(allBooks.filter((b) => isAvailable(stock[b.id])));
   const { books, bySales, month, nextMonth, daysLeft } = await getMonthlyPicks(available, stock);
@@ -72,7 +71,7 @@ export async function FeaturedBooks({ next = 'cream' }: { next?: 'cream' | 'fore
           </Reveal>
         </div>
       </section>
-      <WaveDivider top="orange" bottom={next} />
+      <WaveDivider top="orange" bottom="cream" />
     </>
   );
 }

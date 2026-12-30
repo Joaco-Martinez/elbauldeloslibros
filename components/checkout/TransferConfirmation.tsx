@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { SocialLinks } from '@/components/layout/SocialLinks';
-import { ReceiptUpload } from '@/components/pedido/ReceiptUpload';
+import { ReceiptButton } from '@/components/pedido/ReceiptButton';
 import { CopyRow } from '@/components/ui/CopyRow';
 import { formatPrice } from '@/lib/formatPrice';
 import { WHATSAPP_DISPLAY, transferInfoComplete, transferRows } from '@/lib/site';
@@ -12,10 +12,6 @@ export interface TransferResult {
   token: string;
   total: number;
   discount: number;
-  /** Navidad: regalos que suma este pedido (cuando se confirme el pago). */
-  regalo?: number;
-  /** Navidad: descuento por canje de regalos. */
-  canjeDescuento?: number;
   email: string;
   /** Si el mail con los datos le llegó al cliente. */
   emailSent: boolean;
@@ -32,20 +28,11 @@ export function TransferConfirmation({ result }: { result: TransferResult }) {
         Para confirmarlo, hacé dos cosas. {result.emailSent && <>También te mandamos todo a <strong>{result.email}</strong>.</>}
       </p>
 
-      {(result.regalo ?? 0) > 0 && (
-        <p className="mt-6 rounded-card bg-forest px-5 py-4 text-[14px] font-bold text-cream">
-          🎁 Con esta compra sumás <span className="text-mustard">{formatPrice(result.regalo!)}</span> de regalo. Cuando confirmemos
-          tu pago te mandamos por mail tu código para canjearlos.
-        </p>
-      )}
       <ol className="mt-8 space-y-6">
         <li className="rounded-card bg-beige p-5 md:p-6">
           <p className="text-[15px] font-bold">
             1. Transferí {formatPrice(result.total)}
             {result.discount > 0 && <span className="font-medium"> (ya con 10% off: ahorrás {formatPrice(result.discount)})</span>}
-            {(result.canjeDescuento ?? 0) > 0 && (
-              <span className="font-medium"> (ya con tu regalo: −{formatPrice(result.canjeDescuento!)})</span>
-            )}
           </p>
           {complete ? (
             <dl className="mt-2">
@@ -59,15 +46,15 @@ export function TransferConfirmation({ result }: { result: TransferResult }) {
           )}
         </li>
         <li className="rounded-card bg-beige p-5 md:p-6">
-          <p className="text-[15px] font-bold">2. Subí el comprobante acá</p>
+          <p className="text-[15px] font-bold">2. Mandanos el comprobante por WhatsApp</p>
           <p className="mt-1 text-[14px] font-medium leading-[1.45]">
-            Con eso confirmamos tu pedido <strong>{result.orderId}</strong>. También lo podés subir después desde el link de
-            seguimiento que te llega por mail.
+            Al {WHATSAPP_DISPLAY}, con tu número de pedido <strong>{result.orderId}</strong>. El mensaje ya va escrito: solo adjuntá
+            la captura. Sin el comprobante no podemos confirmar el pedido.
           </p>
           <p className="mt-2 text-[14px] font-bold">
             Te reservamos los libros por 24 h. Si no nos llega el comprobante, se liberan para otra persona.
           </p>
-          <ReceiptUpload orderId={result.orderId} token={result.token} total={result.total} className="mt-4" />
+          <ReceiptButton orderId={result.orderId} total={result.total} className="mt-4" />
         </li>
       </ol>
 
