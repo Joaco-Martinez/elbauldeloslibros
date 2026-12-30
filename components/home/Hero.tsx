@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { getBook, type Book } from '@/data/books';
+import { books, getBook, oneCardPerTitle, type Book } from '@/data/books';
 import { formatPrice } from '@/lib/formatPrice';
 import { getStockMap, isAvailable } from '@/lib/stock';
 import { BookImage } from '@/components/ui/BookImage';
@@ -10,7 +10,6 @@ import { Sticker } from '@/components/ui/Sticker';
 import { WaveDivider } from '@/components/ui/WaveDivider';
 import { Guirnalda } from '@/components/navidad/Guirnalda';
 import { CartelNavidad } from '@/components/navidad/CartelNavidad';
-import { ArbolLibros } from '@/components/navidad/ArbolLibros';
 import { isNavidad } from '@/lib/navidad';
 
 // Espacios "duros" ( ) alrededor de los puntos: el último espacio del círculo no se pierde
@@ -20,14 +19,9 @@ const RING_TEXT = 'El Baul de los Libros • Envíos a todo el país • El Baul
   '  •  ',
 );
 
-const RING_TEXT_NAVIDAD = 'Navidad en el Baúl • Te regalamos el 10% • Navidad en el Baúl • Te regalamos el 10% • '.replace(
-  / • /g,
-  '  •  ',
-);
-
 /**
  * Los tres libros del círculo (izquierda, centro, derecha). Para cambiarlos, cambiá los ids.
- * Si alguno se queda sin stock, simplemente no aparece.
+ * Si alguno se queda sin stock, su lugar lo ocupa el primero disponible de HERO_RESERVAS (y si no, cualquier otro).
  */
 // tag: dónde va la etiqueta del precio (las de los costados, corridas hacia afuera para que el libro del medio no las tape).
 const HERO_BOOKS: { id: string; className: string; tag: string }[] = [
@@ -36,20 +30,29 @@ const HERO_BOOKS: { id: string; className: string; tag: string }[] = [
   { id: 'el-poder-del-ahora', className: 'z-10 w-[31%] rotate-3', tag: 'left-[62%]' },
 ];
 
+const HERO_RESERVAS = ['la-psicologia-del-dinero', 'el-ego-es-el-enemigo', 'las-48-leyes-del-poder', 'la-soledad'];
+
 async function HeroCircle() {
   const stock = await getStockMap();
   const navidad = isNavidad();
   // Durante la promo el precio es uno solo (el de lista): el 10% con transferencia se regala.
   const priceOf = (book: Book) => (navidad ? book.price : book.precioTransferencia);
-  const heroBooks = HERO_BOOKS.flatMap(({ id, className, tag }) => {
-    const book = getBook(id);
-    return book && isAvailable(stock[id]) ? [{ book, className, tag }] : ([] as { book: Book; className: string; tag: string }[]);
+  const disponible = (book: Book | undefined): book is Book => Boolean(book && isAvailable(stock[book.id]));
+  const elegidos = HERO_BOOKS.map(({ id }) => getBook(id));
+  const usados = new Set(elegidos.filter(disponible).map((b) => b.id));
+  const reservas = [...HERO_RESERVAS.map((id) => getBook(id)), ...oneCardPerTitle(books)].filter(disponible);
+  const heroBooks = HERO_BOOKS.flatMap(({ className, tag }, i) => {
+    const elegido = elegidos[i];
+    const book = disponible(elegido) ? elegido : reservas.find((b) => !usados.has(b.id));
+    if (!book) return [];
+    usados.add(book.id);
+    return [{ book, className, tag }];
   });
 
   return (
     <div className="relative aspect-square w-[300px] md:w-[340px] lg:w-[460px]">
       <div className="absolute inset-0 rounded-full bg-forest" />
-      <CircularText id="hero-ring" text={navidad ? RING_TEXT_NAVIDAD : RING_TEXT} className="absolute inset-0 h-full w-full" />
+      <CircularText id="hero-ring" text={RING_TEXT} className="absolute inset-0 h-full w-full" />
 
       {/* Tres libros reales parados, agrupados como los frascos de la referencia.
           El grupo se centra en el círculo (por su alto real), apoyado sobre la misma base. */}
@@ -79,19 +82,9 @@ async function HeroCircle() {
         </div>
       </div>
 
-      {navidad ? (
-        <>
-          <Sticker variant="star" size={60} rotate={-12} className="-left-4 top-[6%] lg:-left-6" />
-          <Sticker variant="holly" size={60} rotate={10} className="-right-2 top-[2%] lg:right-[2%]" delay={1.2} />
-          <Sticker variant="gift" size={54} rotate={-8} className="-right-3 bottom-[6%] lg:right-[1%]" delay={2.4} />
-        </>
-      ) : (
-        <>
-          <Sticker variant="sun" size={56} rotate={-12} className="-left-4 top-[6%] lg:-left-6" />
-          <Sticker variant="checker" size={56} rotate={10} className="-right-2 top-[2%] lg:right-[2%]" delay={1.2} />
-          <Sticker variant="pinwheel" size={48} rotate={-8} className="-right-3 bottom-[6%] lg:right-[1%]" delay={2.4} />
-        </>
-      )}
+      <Sticker variant="sun" size={56} rotate={-12} className="-left-4 top-[6%] lg:-left-6" />
+      <Sticker variant="checker" size={56} rotate={10} className="-right-2 top-[2%] lg:right-[2%]" delay={1.2} />
+      <Sticker variant="pinwheel" size={48} rotate={-8} className="-right-3 bottom-[6%] lg:right-[1%]" delay={2.4} />
       {/* Pista: los libros son botones (dentro del círculo, abajo, sobre el verde). */}
       <p
         aria-hidden="true"
@@ -141,7 +134,7 @@ export function Hero() {
             </ul>
           </div>
           <div className="flex justify-center md:col-span-6 md:justify-end">
-            {navidad ? <ArbolLibros /> : <HeroCircle />}
+            <HeroCircle />
           </div>
         </div>
       </section>
