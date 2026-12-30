@@ -5,6 +5,7 @@ import { ReviewsHome } from '@/components/home/ReviewsHome';
 import { StorySplit } from '@/components/home/StorySplit';
 import { FeaturedBooks } from '@/components/home/FeaturedBooks';
 import { SocialBand } from '@/components/home/SocialBand';
+import { SagasHome } from '@/components/sagas/SagasHome';
 import { RegalosHome } from '@/components/navidad/RegalosHome';
 import { isNavidad } from '@/lib/navidad';
 import { JsonLd, organizationJsonLd, pageSeo, websiteJsonLd } from '@/lib/seo';
@@ -23,6 +24,7 @@ export default function HomePage() {
   return (
     <>
       <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
+      <SagasHome />
       <Hero />
       <Marquee />
       {/* Los libros del mes van antes de la historia: en celular se ven sin tanto scroll. */}

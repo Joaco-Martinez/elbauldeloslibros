@@ -1,3 +1,4 @@
+import { SAGAS_VISIBLES } from '@/lib/sagas';
 import { whatsappUrl } from '@/lib/site';
 
 export interface NavLink {
@@ -9,6 +10,7 @@ export interface NavLink {
 
 export const NAV_LINKS: NavLink[] = [
   { label: 'Catálogo', href: '/catalogo' },
+  ...(SAGAS_VISIBLES ? [{ label: 'Sagas', href: '/sagas' }] : []),
   { label: 'Recomendados', href: '/#recomendados' },
   { label: 'Nosotros', href: '/nosotros' },
   // Dice WhatsApp (no 'Contacto'): así se sabe que abre la app y sale de la web.
