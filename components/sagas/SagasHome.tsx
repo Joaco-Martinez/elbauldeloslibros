@@ -13,7 +13,7 @@ export function SagasHome() {
         <h2 id="sagas-home-title" className="display t-section">
           Sagas completas.
         </h2>
-        <ul className="mt-5 grid gap-5 sm:grid-cols-2 md:mt-6 md:gap-6">
+        <ul className="mt-5 grid gap-5 sm:grid-cols-2 md:mt-6 md:gap-6 lg:grid-cols-3">
           {SAGAS.map((saga) => (
             <li key={saga.id}>
               <Link

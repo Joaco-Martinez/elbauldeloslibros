@@ -1,7 +1,8 @@
 /**
  * Sagas: se venden por fuera del carrito. Salen del proveedor (San Salvador de Jujuy) por Andreani, no suman regalos,
  * tienen sus propios plazos y el pedido se cierra por WhatsApp.
- * OJO: el bot de Instagram tiene sus propios precios en lib/instagram/agent.ts (SAGAS). Si cambia uno, cambiar los dos.
+ * El bot de Instagram toma de acá las sagas y sus precios; lo que dice de cada edición está en lib/instagram/agent.ts (SAGAS_BOT).
+ * OJO: los costos y plazos de envío del bot están aparte, en ENVIO_SAGAS de ese archivo. Si cambian, cambiar los dos.
  */
 
 export type PagoSaga = 'transferencia' | 'cuotas';
@@ -60,6 +61,30 @@ export const SAGAS: Saga[] = [
       'La Orden del Fénix',
       'El misterio del príncipe',
       'Las Reliquias de la Muerte',
+    ],
+  },
+  {
+    id: 'villanos-de-disney',
+    tapas: 'villanos',
+    nombre: 'Villanos de Disney',
+    autora: 'Serena Valentino',
+    formato: 'Tapa dura, en box',
+    bajada: 'Maléfica, Úrsula, Cruella, Hades y compañía: los 12 libros juntos en su box, con el otro lado de los cuentos que ya conocés.',
+    precio: 130000,
+    enCuotas: 163116,
+    libros: [
+      'La más bella del reino',
+      'La Bestia',
+      'Pobre alma en desgracia',
+      'La emperatriz del mal',
+      'Sabia es mamá',
+      'Las hermanas perversas',
+      'Todo un espanto',
+      'Corazón de piedra',
+      'Nunca, nunca',
+      'Fuego y destino',
+      'Matar a la Bestia',
+      'Un corazón roto',
     ],
   },
 ];

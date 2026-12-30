@@ -85,7 +85,7 @@ export default async function SagaPage({ params }: Props) {
           <h2 id="libros-title" className="display t-section text-brick">
             Los {saga.libros.length} libros.
           </h2>
-          <ol className={`mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 ${saga.libros.length > 5 ? 'lg:grid-cols-7' : 'lg:grid-cols-5'}`}>
+          <ol className={`mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 ${saga.libros.length > 7 ? 'lg:grid-cols-6' : saga.libros.length > 5 ? 'lg:grid-cols-7' : 'lg:grid-cols-5'}`}>
             {saga.libros.map((titulo, i) => (
               <li key={titulo}>
                 <div className="relative aspect-[0.65] overflow-hidden rounded-[6px] shadow-md">

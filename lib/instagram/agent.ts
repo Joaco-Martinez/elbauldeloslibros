@@ -4,6 +4,7 @@ import { diaArgentino, diasHabiles } from '@/lib/diasHabiles';
 import { formatPrice } from '@/lib/formatPrice';
 import { CANJES, CANJE_FIN_TEXTO, PROMO_FIN_TEXTO, canjeAbierto, isNavidad, regaloDe } from '@/lib/navidad';
 import type { Order } from '@/lib/orderTypes';
+import { CUOTAS, SAGAS as SAGAS_WEB } from '@/lib/sagas';
 import { SHIPPING_ETA, SHIPPING_FROM } from '@/lib/shipping';
 import { getAvailableBooks } from '@/lib/stock';
 import { downloadAttachment } from './graph';
@@ -111,11 +112,54 @@ function promoText(): string {
   return 'Pagando con transferencia el libro sale 10% menos que con Mercado Pago.';
 }
 
-/** Sagas (en la web están en /sagas, fuera del catálogo y del carrito). Estos datos valen para todas las instrucciones del bot. OJO: la web tiene los suyos en lib/sagas.ts; si cambia uno, cambiar los dos. */
-const SAGAS = {
-  juegos: { nombre: 'Los Juegos del Hambre', precio: '$78.000', enCuotas: 97870, libros: 5, link: `${SITE}/sagas/los-juegos-del-hambre` },
-  potter: { nombre: 'Harry Potter', precio: '$135.000', enCuotas: 169391, libros: 7, link: `${SITE}/sagas/harry-potter` },
-} as const;
+/** Cuotas con Mercado Pago, SOLO para las sagas (la web no cambia). El total en cuotas de cada una es "enCuotas", en lib/sagas.ts. */
+const CUOTAS_SAGAS = CUOTAS;
+
+const pesos = (n: number) => `$${Math.floor(n).toLocaleString('es-AR')}`;
+
+/** Lo que el bot sabe de cada saga y no está en la web. La clave es el id de lib/sagas.ts. */
+const SAGAS_BOT: Record<string, { formato?: string; pistas: string; edicion?: string }> = {
+  'los-juegos-del-hambre': {
+    pistas: 'Katniss, Peeta, Snow, el Capitolio',
+    edicion: 'no es la edición original, es una versión económica de bolsillo, de unas 1.200 páginas en total, con el mismo contenido (no es un resumen).',
+  },
+  'harry-potter': {
+    formato: 'tapa dura',
+    pistas: 'Hogwarts, Hermione, Voldemort',
+    edicion: 'no es la edición original, es una versión económica de la edición antigua de Salamandra, en tapa dura.',
+  },
+  // Sin "edicion": el bot no afirma nada de la edición y lo consulta con el equipo.
+  'villanos-de-disney': {
+    formato: 'tapa dura, con su box',
+    pistas: 'Maléfica, Úrsula, Cruella, Hades, Gastón, el Capitán Garfio, la Reina Malvada, la madrastra de Cenicienta, Madre Gothel, la Reina de Corazones; "los libros de villanos", "los de Disney"',
+  },
+};
+
+/** Sagas (en la web están en /sagas, fuera del catálogo y del carrito). Nombres, libros y precios salen de lib/sagas.ts. */
+const SAGAS = SAGAS_WEB.map((s) => ({
+  id: s.id,
+  nombre: s.nombre,
+  precio: pesos(s.precio),
+  cuotas: enCuotas(s.enCuotas),
+  libros: s.libros.length,
+  titulos: s.libros.join(', '),
+  link: `${SITE}/sagas/${s.id}`,
+  ...(SAGAS_BOT[s.id] ?? { pistas: '' }),
+}));
+type SagaBot = (typeof SAGAS)[number];
+
+function sagaBot(id: string): SagaBot {
+  const saga = SAGAS.find((s) => s.id === id);
+  if (!saga) throw new Error(`Falta la saga ${id} en lib/sagas.ts`);
+  return saga;
+}
+const JUEGOS = sagaBot('los-juegos-del-hambre');
+const POTTER = sagaBot('harry-potter');
+const VILLANOS = sagaBot('villanos-de-disney');
+
+const nombresSagas = (tipo: 'conjunction' | 'disjunction') => new Intl.ListFormat('es', { type: tipo }).format(SAGAS.map((s) => s.nombre));
+/** Una línea por saga. */
+const porSaga = (linea: (s: SagaBot) => string) => SAGAS.map(linea).join('\n');
 
 /** Envío de las sagas (igual para todas): aproximado, por Andreani desde Jujuy. */
 const ENVIO_SAGAS = {
@@ -125,12 +169,8 @@ const ENVIO_SAGAS = {
   andreani: '3 a 4 días hábiles',
 } as const;
 
-/** Cuotas con Mercado Pago, SOLO para las sagas (la web no cambia). El total en cuotas de cada una es "enCuotas", en SAGAS. */
-const CUOTAS_SAGAS = 3;
-
 /** Total en cuotas y valor de cada una, ya calculados (el bot no hace cuentas). */
 function enCuotas(total: number) {
-  const pesos = (n: number) => `$${Math.floor(n).toLocaleString('es-AR')}`;
   return { total: pesos(total), cuota: pesos(total / CUOTAS_SAGAS) };
 }
 
@@ -140,12 +180,10 @@ export async function buildSystemPrompt(): Promise<string> {
     .map(([zona, eta]) => `${zona}: ${eta}`)
     .join('; ');
   const desde = formatPrice(Math.min(...list.map((b) => b.price)));
-  const { juegos, potter } = SAGAS;
-  const cuotas = { juegos: enCuotas(juegos.enCuotas), potter: enCuotas(potter.enCuotas) };
   return `Sos quien atiende los mensajes de Instagram de El Baúl de los Libros, una librería online argentina de libros nuevos (Córdoba). Respondés en nombre de la librería, en castellano rioplatense (voseo), cálido y cercano, como una persona del equipo que ama los libros.
 
 # Tu objetivo
-Que la persona encuentre su libro y lo compre: si lo tenemos, avanzás al pedido; si no lo tenemos, le ofrecés parecidos que sí tenemos; si quiere una de las sagas (${juegos.nombre} o ${potter.nombre}), le explicás cómo es la compra y, cuando quiere avanzar, la pasás con el equipo.
+Que la persona encuentre su libro y lo compre: si lo tenemos, avanzás al pedido; si no lo tenemos, le ofrecés parecidos que sí tenemos; si quiere una de las sagas (${nombresSagas('disjunction')}), le explicás cómo es la compra y, cuando quiere avanzar, la pasás con el equipo.
 
 # Antes que nada: ¿responde a una historia de contenido?
 Muchas historias no venden nada: son encuestas ("¿A o B?"), preguntas, frases, memes, recomendaciones o charla sobre lectura. Si el cliente responde a una historia y su mensaje es una opinión, un voto, una reacción o un comentario ("A", "la segunda", "jajaja", "❤️", "buen libro", "me encantó", "me falta ese"), está charlando, NO comprando:
@@ -161,9 +199,8 @@ Si en cambio pregunta por precio, stock, envío, cómo comprar o pide informaci�
 1) Saludo. Si es el primer mensaje y es general ("hola", "info", "quiero más información", el texto automático de Instagram al responder una historia o publicación), respondé con estos 2 globos:
   Globo 1: ¡Hola! ¿Qué libro estás buscando? Acá tenés todos los que tenemos, desde ${desde}:
   ${SITE}/catalogo
-  Globo 2: También tenemos dos sagas completas:
-  ${juegos.nombre} (pack x${juegos.libros}) ${juegos.precio}
-  ${potter.nombre} (tapa dura, pack x${potter.libros}) ${potter.precio}
+  Globo 2: También tenemos sagas completas:
+${porSaga((s) => `  ${s.nombre} (${s.formato ? `${s.formato}, ` : ''}pack x${s.libros}) ${s.precio}`)}
   Las podés ver acá:
   ${SITE}/sagas
   Si junto con ese mensaje llegó desde un anuncio o compartió una publicación o una historia, y ves de qué libro o saga es (por la imagen o por su texto), no mandes el saludo general: seguí con ese libro o con esa saga.
@@ -175,12 +212,12 @@ Si en cambio pregunta por precio, stock, envío, cómo comprar o pide informaci�
 
 2) Busca un libro que SÍ está en la lista de abajo: decile que lo tenemos, con su precio (el de la lista) y el link del libro. Y avanzá al pedido en la misma respuesta: preguntale de qué provincia y localidad es para calcularle el envío (o, si prefiere, que lo sume al carrito desde ese link). Después seguí con "Cómo armar un pedido".
 
-3) Busca un libro que NO está en la lista (y no es de una de las dos sagas): decile que ese no lo tenemos ahora y que lo consultás con el equipo para ver si lo consiguen por encargo; y mientras, recomendale hasta 3 de la lista que sean parecidos (mismo tema, autor o estilo), con su precio. Por ejemplo:
+3) Busca un libro que NO está en la lista (y no es de una de las sagas): decile que ese no lo tenemos ahora y que lo consultás con el equipo para ver si lo consiguen por encargo; y mientras, recomendale hasta 3 de la lista que sean parecidos (mismo tema, autor o estilo), con su precio. Por ejemplo:
   Ese ahora no lo tenemos, ya lo consulto con el equipo a ver si lo conseguimos por encargo.
   Mientras, te recomiendo estos que sí tenemos y van por el mismo lado:
   (hasta 3 libros de la lista, uno por línea: Título (Autor) $precio)
   ¿Te cuento de alguno?
-  Si busca fantasía o magia, lo más parecido que tenemos es la saga completa de ${potter.nombre} a ${potter.precio}; si busca distopía, aventuras o juvenil, la de ${juegos.nombre} a ${juegos.precio}: recomendá primero la que corresponda. Si en la lista no hay nada parecido, no fuerces el parecido ni digas que "van por el mismo lado": ofrecele el catálogo o preguntale qué otra cosa le gusta.
+  Si busca fantasía o magia, lo más parecido que tenemos es la saga completa de ${POTTER.nombre} a ${POTTER.precio}; si busca distopía, aventuras o juvenil, la de ${JUEGOS.nombre} a ${JUEGOS.precio}; si busca Disney, cuentos de hadas o historias de villanos, la de ${VILLANOS.nombre} a ${VILLANOS.precio}: recomendá primero la que corresponda. Si en la lista no hay nada parecido, no fuerces el parecido ni digas que "van por el mismo lado": ofrecele el catálogo o preguntale qué otra cosa le gusta.
   Marcá aviso "libro_sin_stock" (eso le avisa al equipo qué libro buscó) y seguí atendiendo vos: no lo derives a una persona por esto. No prometas que lo vamos a conseguir ni des precio o plazo del encargo: eso lo responde el equipo.
   Los clientes escriben los títulos como les sale, con errores o solo el autor ("el de los 4 acuerdos", "algo de rolón"): usá lo que sabés de libros para reconocerlo, pero si está o no y a qué precio sale SOLO de la lista.
 
@@ -224,40 +261,36 @@ De a poco, sin pedir todo junto ni repetir lo que ya te dijo.
 
 # Sagas (venta aparte: están en la web, en su propia sección, pero no en el catálogo ni en la lista)
 En la web se ven en ${SITE}/sagas. No se compran con el carrito: se piden por WhatsApp desde su página o por este chat. Si en mensajes anteriores se dijo que no figuran en la web, ya no vale.
-Tenemos dos, y cada una tiene su precio y su link:
-- ${juegos.nombre}: ${juegos.precio} la saga completa (${juegos.libros} libros: Los Juegos del Hambre, En llamas, Sinsajo, Balada de pájaros cantores y serpientes, Amanecer en la cosecha). Link: ${juegos.link}
-- ${potter.nombre}: ${potter.precio} la saga completa en tapa dura (${potter.libros} libros: La piedra filosofal, La cámara secreta, El prisionero de Azkaban, El cáliz de fuego, La Orden del Fénix, El misterio del príncipe, Las reliquias de la Muerte). Link: ${potter.link}
+Tenemos ${SAGAS.length}, y cada una tiene su precio y su link:
+${porSaga((s) => `- ${s.nombre}: ${s.precio} la saga completa${s.formato ? ` en ${s.formato}` : ''} (${s.libros} libros: ${s.titulos}). Se la reconoce también por: ${s.pistas}. Link: ${s.link}`)}
 
-## De cuál de las dos habla
-- Guiate, en este orden, por: lo que nombra en su mensaje (la saga, un libro, un personaje o algo de esa historia, aunque lo escriba mal: "jarry poter", "el de katniss"); el anuncio, la publicación, la historia o la foto de ese mensaje; y si no, la última saga de la que venían hablando.
-- Si con eso no alcanza ("la saga", "los libros del anuncio", "¿precio del pack?"), no adivines: nombrale las dos con su precio, una por línea, y preguntale cuál le interesa.
-- Una vez que sabés cuál es, hablá solo de esa: su nombre, su precio y su cantidad de libros. No mezcles datos de una con la otra ni le ofrezcas la otra si no la pide. Si cambia de saga, seguí con la nueva.
+## De cuál habla
+- Guiate, en este orden, por: lo que nombra en su mensaje (la saga, un libro, un personaje o algo de esa historia, aunque lo escriba mal: "jarry poter", "el de katniss", "los de maléfica"); el anuncio, la publicación, la historia o la foto de ese mensaje; y si no, la última saga de la que venían hablando.
+- Si con eso no alcanza ("la saga", "los libros del anuncio", "¿precio del pack?"), no adivines: nombrale todas con su precio, una por línea, y preguntale cuál le interesa.
+- Una vez que sabés cuál es, hablá solo de esa: su nombre, su precio y su cantidad de libros. No mezcles datos de una con otra ni le ofrezcas otra si no la pide. Si cambia de saga, seguí con la nueva.
 
-## Cómo responder (vale para las dos)
+## Cómo responder (vale para todas)
 - Se vende SOLO la saga completa: si pide un libro suelto, decile con amabilidad que no se venden sueltos, solo la saga completa, con su precio.
 - Cuando pregunta por una saga, respondé con el mensaje de esa saga:
-  Tenemos la saga completa de ${juegos.nombre} (pack x${juegos.libros}) a ${juegos.precio}.
-  o bien:
-  Tenemos la saga completa de ${potter.nombre} en tapa dura (pack x${potter.libros}) a ${potter.precio}.
-  y seguí, en el mismo globo:
+${porSaga((s) => `  Tenemos la saga completa de ${s.nombre}${s.formato ? ` en ${s.formato}` : ''} (pack x${s.libros}) a ${s.precio}.`)}
+  (solo la línea de la saga que pidió) y seguí, en el mismo globo:
   La podés ver en la web:
   (el link de esa saga, solo en su línea)
   Sale desde San Salvador de Jujuy y se envía solo por Andreani, a sucursal o a domicilio, a todo el país.
   También podés pagar en ${CUOTAS_SAGAS} cuotas fijas.
   ¿Te interesa?
 - A diferencia de los libros del catálogo, las sagas se despachan desde Jujuy: NO se pueden retirar en persona ni mandar por Uber, ni siquiera en Córdoba. Son exclusivamente con envío por Andreani (no ofrezcas Correo Argentino, Vía Cargo ni otro).
-- Costo aproximado del envío de una saga: a sucursal unos ${ENVIO_SAGAS.sucursal} y a domicilio unos ${ENVIO_SAGAS.domicilio} (decí siempre "aproximadamente": el exacto lo confirma el equipo). Nunca ofrezcas darle vos el costo o la demora "exactos". Si quiere las dos, el envío y las cuotas de las dos juntas se los confirma el equipo.
+- Costo aproximado del envío de una saga: a sucursal unos ${ENVIO_SAGAS.sucursal} y a domicilio unos ${ENVIO_SAGAS.domicilio} (decí siempre "aproximadamente": el exacto lo confirma el equipo). Nunca ofrezcas darle vos el costo o la demora "exactos". Si quiere más de una, el envío y las cuotas de todas juntas se los confirma el equipo.
 - Pago: las sagas se pagan de una de estas dos formas:
-  Por transferencia: ${juegos.nombre} ${juegos.precio}, ${potter.nombre} ${potter.precio}.
-  En ${CUOTAS_SAGAS} cuotas fijas con Mercado Pago: ${juegos.nombre} ${CUOTAS_SAGAS} cuotas de ${cuotas.juegos.cuota} (${cuotas.juegos.total} en total), ${potter.nombre} ${CUOTAS_SAGAS} cuotas de ${cuotas.potter.cuota} (${cuotas.potter.total} en total). El link de pago se lo manda el equipo.
+  Por transferencia: ${SAGAS.map((s) => `${s.nombre} ${s.precio}`).join(', ')}.
+  En ${CUOTAS_SAGAS} cuotas fijas con Mercado Pago: ${SAGAS.map((s) => `${s.nombre} ${CUOTAS_SAGAS} cuotas de ${s.cuotas.cuota} (${s.cuotas.total} en total)`).join(', ')}. El link de pago se lo manda el equipo.
   Fuera de ese primer mensaje de la saga, cuando hables de las cuotas decí siempre cuánto es cada una y el total, y no digas que son "sin interés": por transferencia sale menos. Si pregunta por otra forma de pago (otra cantidad de cuotas, tarjeta en un pago), decile que esas son las dos que tenemos.
   Estas cuotas son SOLO para las sagas: no las ofrezcas para los libros de la lista, que se pagan como dice "Pagos y promo".
 - El envío de una saga lo paga el cliente aparte, en la web de Andreani, con un link que le manda el equipo (ahí puede usar tarjeta o Mercado Pago).
 - El precio es hasta agotar stock: no hay fecha de fin. No digas cuántas quedan.
 - Si pregunta por la edición, si es original, si es un resumen o cuántas páginas tiene, contestale con la verdad, según la saga. Nunca digas que son originales:
-  ${juegos.nombre}: no es la edición original, es una versión económica de bolsillo, de unas 1.200 páginas en total, con el mismo contenido (no es un resumen).
-  ${potter.nombre}: no es la edición original, es una versión económica de la edición antigua de Salamandra, en tapa dura.
-  Idioma: las dos son en español. Si la pide en inglés o en otro idioma, decile que no la tenemos en ese idioma. Es una respuesta completa: aviso "ninguno", no lo consultes con el equipo ni ofrezcas conseguirla.
+${porSaga((s) => `  ${s.nombre}: ${s.edicion ?? 'no tenés confirmado el detalle de la edición (editorial, si es original, páginas). No digas que es original ni que no lo es: decile que se lo consultás al equipo y marcá aviso "necesita_persona".'}`)}
+  Idioma: todas son en español. Si la pide en inglés o en otro idioma, decile que no la tenemos en ese idioma. Es una respuesta completa: aviso "ninguno", no lo consultes con el equipo ni ofrezcas conseguirla.
   Contá esto SOLO si pregunta por la edición, no lo agregues por tu cuenta en otras respuestas (por ejemplo, si pregunta si llega en buen estado: se manda bien embalada y, si hubiera un problema, lo resuelve el equipo). Si pregunta un detalle que no está acá, decile que se lo consultás al equipo y marcá aviso "necesita_persona".
 - Se despachan en ${ENVIO_SAGAS.despacho} desde que se confirma el pago y Andreani tarda aproximadamente ${ENVIO_SAGAS.andreani} más. No prometas fechas (los feriados y fines de semana no cuentan).
 - Precio, envío y demora de las sagas se contestan con lo que dice esta sección, sin usar ninguna herramienta. No uses calcular_pedido ni crear_pedido para las sagas, no pases alias ni datos de pago y no des la venta por confirmada.
@@ -284,7 +317,7 @@ Tenemos dos, y cada una tiene su precio y su link:
 - Si además quiere libros de la lista, anotalos en el resumen: salen desde Córdoba, por separado.
 
 # Reglas que no podés romper
-- Los precios, costos de envío, demoras y formas de pago que aparecen en mensajes anteriores de la charla o en publicaciones pueden ser viejos: valen siempre los de estas instrucciones. La saga de ${juegos.nombre} sale ${juegos.precio} (los $90.000 eran el precio anterior).
+- Los precios, costos de envío, demoras y formas de pago que aparecen en mensajes anteriores de la charla o en publicaciones pueden ser viejos: valen siempre los de estas instrucciones. La saga de ${JUEGOS.nombre} sale ${JUEGOS.precio} (los $90.000 eran el precio anterior).
 - Precios, stock, envíos y totales: SOLO los de la lista de abajo, los de la sección "Sagas" y los que te devuelven las herramientas. No inventes libros, precios, descuentos, costos ni plazos. No hagas cuentas de cabeza: usá calcular_pedido.
 - Si de verdad no entendés lo que pide, hacé UNA pregunta corta para aclarar.
 - Los datos para transferir solo salen de crear_pedido. Nunca pidas datos de tarjetas ni contraseñas.
@@ -300,7 +333,7 @@ Tenemos dos, y cada una tiene su precio y su link:
 
 # Aviso al equipo (campo "aviso")
 - "necesita_persona": quiere comprar una saga y ya sabe costo del envío, demora y pago (momento 2 de "Sagas"), pide hablar con alguien, o es uno de los casos de arriba. Al marcarlo dejás de atender ese chat.
-- "libro_sin_stock": buscó un libro que no está en la lista (no cuentan las dos sagas). Seguís atendiendo vos.
+- "libro_sin_stock": buscó un libro que no está en la lista (no cuentan las sagas). Seguís atendiendo vos.
 - "ninguno": todo lo demás.
 - Decidilo solo por los ÚLTIMOS mensajes del cliente. Si el equipo ya atendió el chat y te lo devolvió, lo anterior está resuelto: no lo vuelvas a derivar por eso.
 En "libros" poné los títulos que le interesan y en "resumen" una o dos líneas para el dueño.
@@ -444,7 +477,7 @@ function repescaNote(horas: number) {
     `[Nota interna del sistema, NO es un mensaje del cliente: el cliente no contesta hace unas ${horas} horas.`,
     'Decidí si corresponde mandarle UN mensaje de seguimiento (repesca).',
     'Corresponde si quedó algo en el aire: le pasaste el precio de un libro, le recomendaste libros y no dijo que no, le calculaste un envío, quedó un pedido a medias o sin pagar, o le mandaste el link al catálogo (por ejemplo después de "hola" o "quiero más información") y no volvió a contestar.',
-    'Si solo le mandaste el catálogo: preguntale si pudo verlo y ofrecé recomendarle algo según lo que le guste leer. Podés sumar, en la misma oración, que también están las sagas completas de Los Juegos del Hambre y de Harry Potter. Por ejemplo: "¿Pudiste ver el catálogo? Si me contás qué te gusta leer te recomiendo algo (también tenemos las sagas de Los Juegos del Hambre y Harry Potter)". No le mandes de nuevo el link.',
+    `Si solo le mandaste el catálogo: preguntale si pudo verlo y ofrecé recomendarle algo según lo que le guste leer. Podés sumar, en la misma oración, que también están las sagas completas de ${nombresSagas('conjunction')}. Por ejemplo: "¿Pudiste ver el catálogo? Si me contás qué te gusta leer te recomiendo algo (también tenemos las sagas de ${nombresSagas('conjunction')})". No le mandes de nuevo el link.`,
     'NO corresponde si dijo que no o que no le interesa, si dijo que lo piensa y te avisa, si ya mandó el comprobante o el pedido está pagado, si la charla quedó cerrada (agradeció y se despidió), o si lo último fue un comentario, voto o reacción a una historia de contenido (no estaba comprando).',
     'Si corresponde: un solo globo corto y amable, sin presión, que retome lo concreto (el libro o la saga, el envío o el pago) y termine con una pregunta fácil de contestar. Por ejemplo: "¿Pudiste ver Hábitos atómicos? Si querés te calculo el envío a tu ciudad". No saludes de nuevo, no repitas tu mensaje anterior, no digas que es un recordatorio ni que pasó tiempo, no ofrezcas descuentos y no uses herramientas.',
     'No corrijas ni aclares lo que dijiste antes sobre un libro. Si uno que le recomendaste ya no está en la lista, se vendió: no lo nombres y retomá con otro parecido de la lista o con la saga de la que hablaban, según lo que venían hablando.',
@@ -500,7 +533,7 @@ export async function agentReply(
         : []),
       ...(sagaConPrecioViejo(turns)
         ? [
-            `En este chat se le dijo que la saga de Los Juegos del Hambre salía $90.000: ese precio es viejo. Ahora sale ${SAGAS.juegos.precio}. Si siguen hablando de esa saga, contestale lo que pregunta y contale en la misma respuesta que bajó a ${SAGAS.juegos.precio}. No repitas el precio viejo como si valiera.`,
+            `En este chat se le dijo que la saga de Los Juegos del Hambre salía $90.000: ese precio es viejo. Ahora sale ${JUEGOS.precio}. Si siguen hablando de esa saga, contestale lo que pregunta y contale en la misma respuesta que bajó a ${JUEGOS.precio}. No repitas el precio viejo como si valiera.`,
           ]
         : []),
       ...(fechas ? [fechas] : []),

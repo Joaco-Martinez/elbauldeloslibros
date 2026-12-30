@@ -8,7 +8,8 @@ import { formatPrice } from '@/lib/formatPrice';
 import { CUOTAS, SAGAS, SAGAS_PUBLICADAS, SAGAS_VISIBLES, valorCuota } from '@/lib/sagas';
 import { pageSeo } from '@/lib/seo';
 
-const description = 'Sagas completas con envío a todo el país: Los Juegos del Hambre y Harry Potter. Transferencia o 3 cuotas fijas.';
+const nombres = new Intl.ListFormat('es', { type: 'conjunction' }).format(SAGAS.map((s) => s.nombre));
+const description = `Sagas completas con envío a todo el país: ${nombres}. Transferencia o ${CUOTAS} cuotas fijas.`;
 
 export const metadata: Metadata = {
   title: 'Sagas completas',
@@ -25,7 +26,7 @@ export default function SagasPage() {
         <p>Completas, del primer libro al último. Las pedís por WhatsApp y te las mandamos a todo el país.</p>
       </PageHero>
       <section aria-label="Sagas disponibles" className="section-pad bg-cream text-ink">
-        <ul className="container-site grid gap-8 md:grid-cols-2">
+        <ul className="container-site grid gap-8 md:grid-cols-2 lg:grid-cols-3">
           {SAGAS.map((saga) => (
             <li key={saga.id} className="flex flex-col">
               <Link
