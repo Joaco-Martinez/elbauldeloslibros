@@ -20,8 +20,6 @@ export interface Saga {
   /** Total pagando en CUOTAS cuotas con Mercado Pago. */
   enCuotas: number;
   libros: string[];
-
-  edicion: string | null;
 }
 
 export const CUOTAS = 3;
@@ -44,7 +42,6 @@ export const SAGAS: Saga[] = [
     precio: 78000,
     enCuotas: 97870,
     libros: ['Los juegos del hambre', 'En llamas', 'Sinsajo', 'Balada de pájaros cantores y serpientes', 'Amanecer en la cosecha'],
-    edicion: null,
   },
   {
     id: 'harry-potter',
@@ -64,14 +61,11 @@ export const SAGAS: Saga[] = [
       'El misterio del príncipe',
       'Las Reliquias de la Muerte',
     ],
-    edicion: null,
   },
 ];
 
-/** Cambiar a true para mostrarlas en la web. No alcanza solo con esto: también hay que completar `edicion` en todas. */
-const PUBLICAR: boolean = false;
-
-export const SAGAS_PUBLICADAS = PUBLICAR && SAGAS.every((s) => s.edicion);
+/** En true se muestran en la web; en false quedan ocultas. */
+export const SAGAS_PUBLICADAS: boolean = true;
 
 /** En la compu (npm run dev) se ven siempre, como borrador. En la web, solo publicadas. */
 export const SAGAS_VISIBLES = SAGAS_PUBLICADAS || process.env.NODE_ENV === 'development';
