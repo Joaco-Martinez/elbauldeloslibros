@@ -21,6 +21,8 @@ export interface Saga {
   /** Total pagando en CUOTAS cuotas con Mercado Pago. */
   enCuotas: number;
   libros: string[];
+  /** Foto real del box: si está, va arriba de todo en la página de la saga (en vez del abanico de tapas). */
+  foto?: { src: string; alt: string };
 }
 
 export const CUOTAS = 3;
@@ -49,8 +51,9 @@ export const SAGAS: Saga[] = [
     tapas: 'potter-azul',
     nombre: 'Harry Potter en caja azul',
     autora: 'J. K. Rowling',
-    formato: 'Tapa dura con sobrecubierta, en caja',
-    bajada: 'Los 7 libros en tapa dura, cada uno con su sobrecubierta ilustrada, y la caja azul para guardarlos todos juntos.',
+    formato: 'Tapa dura con sobrecubierta, en box premium',
+    bajada: 'Un box premium para lucir en la biblioteca o regalar: los 7 libros en tapa dura, con sobrecubiertas ilustradas, detalles dorados y lomos numerados, en su caja azul.',
+    foto: { src: '/images/sagas/potter-azul-caja.jpg', alt: 'Los 7 libros de Harry Potter, con sus lomos ilustrados y numerados, dentro de la caja azul' },
     precio: 145000,
     enCuotas: 181939,
     libros: [

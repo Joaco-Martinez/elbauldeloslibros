@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    ...pageSeo(`/sagas/${saga.id}`, { title, description, image: { url: tapaSaga(saga, 0), alt: `Tapa de ${saga.libros[0]}` } }),
+    ...pageSeo(`/sagas/${saga.id}`, { title, description, image: saga.foto ? { url: saga.foto.src, alt: saga.foto.alt } : { url: tapaSaga(saga, 0), alt: `Tapa de ${saga.libros[0]}` } }),
     ...(SAGAS_PUBLICADAS ? {} : { robots: { index: false } }),
   };
 }
@@ -53,9 +53,15 @@ export default async function SagaPage({ params }: Props) {
             <span aria-hidden="true">←</span> Sagas
           </Link>
           <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-center gap-y-8 md:mt-8 md:grid-cols-12 md:gap-x-8">
-            <div className="rounded-[22px] bg-forest px-[8%] py-[9%] md:col-span-6 md:rounded-[28px]">
-              <TapasSaga saga={saga} priority />
-            </div>
+            {saga.foto ? (
+              <div className="relative aspect-[1.226] overflow-hidden rounded-[22px] bg-forest md:col-span-6 md:rounded-[28px]">
+                <Image src={saga.foto.src} alt={saga.foto.alt} fill priority sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
+              </div>
+            ) : (
+              <div className="rounded-[22px] bg-forest px-[8%] py-[9%] md:col-span-6 md:rounded-[28px]">
+                <TapasSaga saga={saga} priority />
+              </div>
+            )}
             <div className="md:col-span-6">
               <h1 id="saga-title" className="display t-book">
                 {saga.nombre}.
