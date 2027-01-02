@@ -129,12 +129,13 @@ const SAGAS_BOT: Record<string, { formato?: string; version?: string; pistas: st
     pistas: 'Hogwarts, Hermione, Voldemort',
     edicion: 'no es la edición original, es una versión económica de la edición antigua de Salamandra, en tapa dura.',
   },
-  // Sin "edicion": el bot no afirma nada de la edición y lo consulta con el equipo.
   'harry-potter-caja-azul': {
     formato: 'tapa dura con sobrecubierta ilustrada',
     version: 'versión premium',
     pistas: '"la de la caja azul", "el box azul", "la premium", "la de $145.000"',
+    edicion: 'no es la edición original, es una versión económica de la edición de Salamandra, en tapa dura con sobrecubierta.',
   },
+  // Sin "edicion": el bot no afirma nada de la edición y lo consulta con el equipo.
   'villanos-de-disney': {
     formato: 'tapa dura, con su box',
     pistas: 'Maléfica, Úrsula, Cruella, Hades, Gastón, el Capitán Garfio, la Reina Malvada, la madrastra de Cenicienta, Madre Gothel, la Reina de Corazones; "los libros de villanos", "los de Disney"',
