@@ -1,4 +1,5 @@
 import { agentReply } from './agent';
+import { conNegrita, sinNegrita } from './formato';
 import { getUsername, instagramConfigured, sendText } from './graph';
 import {
   appendChat,
@@ -34,12 +35,14 @@ async function usernameOf(customer: string): Promise<string | null> {
 
 /** Manda los globos por Instagram (con una pausa corta entre uno y otro, como una persona) y los guarda en el chat. */
 async function sendBubbles(customer: string, mensajes: string[], account?: string) {
-  const respuesta = mensajes.join('\n\n');
-  await setPending(customer, respuesta);
+  const globos = mensajes.map(conNegrita);
+  const respuesta = sinNegrita(mensajes.join('\n\n'));
+  // Lo que se manda de verdad: con esto se reconoce el eco del agente (si no, parecería una respuesta manual).
+  await setPending(customer, globos.join('\n\n'));
   const acc = await getAccount();
   const sent: string[] = [];
   let usedId: string | null = null;
-  for (const [i, texto] of mensajes.entries()) {
+  for (const [i, texto] of globos.entries()) {
     if (i > 0) await new Promise((r) => setTimeout(r, 1200));
     const res = await sendText(customer, texto, [usedId, acc?.sendId, acc?.id, account, acc?.webhookId]);
     sent.push(...res.ids);

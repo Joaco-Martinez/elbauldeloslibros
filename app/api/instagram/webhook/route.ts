@@ -1,6 +1,7 @@
 import { after, NextResponse } from 'next/server';
 import { pauseHours, replyToChat } from '@/lib/instagram/responder';
 import { repescar } from '@/lib/instagram/repesca';
+import { textoPlano } from '@/lib/instagram/formato';
 import { instagramConfigured, validSignature } from '@/lib/instagram/graph';
 import {
   appendChat,
@@ -177,7 +178,7 @@ async function handle(account: string | undefined, event: MessagingEvent, origin
     const customer = event.recipient?.id;
     if (!customer || (await isOwn(mid))) return;
     const pending = await getPending(customer);
-    if (pending && msg.text?.trim() && pending.includes(msg.text.trim())) return; // eco del agente
+    if (pending && msg.text?.trim() && textoPlano(pending).includes(textoPlano(msg.text))) return; // eco del agente
     // Carteles que mete Instagram solo (por ejemplo, "¿esta conversación es buena para tu negocio?"): no los mandaste vos,
     // así que no pausan el chat. A veces llegan con un adjunto de otro tipo: sin texto, solo cuenta como tuyo lo que está en A_MANO.
     const tipos = (msg.attachments ?? []).map((a) => a.type ?? 'sin tipo');

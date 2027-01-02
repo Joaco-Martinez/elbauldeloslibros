@@ -32,12 +32,23 @@ export function validSignature(rawBody: string, header: string | null): boolean 
   return safeEqual(expected, header);
 }
 
-/** Instagram corta en 1000 caracteres: si la respuesta es más larga, va en varios mensajes. */
-function split(text: string, max = 950): string[] {
+const bytes = (s: string) => Buffer.byteLength(s, 'utf8');
+
+/** Instagram corta en 1000 bytes (un emoji o una letra en negrita ocupan 4): si la respuesta es más larga, va en varios mensajes. */
+export function split(text: string, maxBytes = 950): string[] {
   const parts: string[] = [];
   let rest = text.trim();
-  while (rest.length > max) {
-    let cut = rest.lastIndexOf('\n', max);
+  while (bytes(rest) > maxBytes) {
+    // Cuántos caracteres entran, sin partir un emoji al medio.
+    let max = 0;
+    let used = 0;
+    for (const c of rest) {
+      used += bytes(c);
+      if (used > maxBytes) break;
+      max += c.length;
+    }
+    let cut = rest.lastIndexOf('\n\n', max);
+    if (cut < max / 2) cut = rest.lastIndexOf('\n', max);
     if (cut < max / 2) cut = rest.lastIndexOf(' ', max);
     if (cut < max / 2) cut = max;
     parts.push(rest.slice(0, cut).trim());

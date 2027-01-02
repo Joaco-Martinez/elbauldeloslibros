@@ -7,6 +7,7 @@ import type { Order } from '@/lib/orderTypes';
 import { CUOTAS, SAGAS as SAGAS_WEB } from '@/lib/sagas';
 import { SHIPPING_ETA, SHIPPING_FROM } from '@/lib/shipping';
 import { getAvailableBooks } from '@/lib/stock';
+import { sinNegrita } from './formato';
 import { downloadAttachment } from './graph';
 import type { ChatTurn } from './store';
 import { TOOLS, chatOrdersSummary, runTool, type IncomingFile, type ToolContext } from './tools';
@@ -34,7 +35,7 @@ function effort(): Effort {
 export type Aviso = 'ninguno' | 'libro_sin_stock' | 'necesita_persona';
 
 export interface AgentReply {
-  /** Los globos que se mandan, en orden (1 a 4). */
+  /** Los globos que se mandan, en orden (1 a 4). Pueden traer **negrita**: se convierte al mandarlos (formato.ts). */
   mensajes: string[];
   /** Todo junto (para el historial y los avisos). */
   respuesta: string;
@@ -56,7 +57,7 @@ const REPLY_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
       description:
-        'Los mensajes que se le mandan al cliente por Instagram, en orden: 1 o 2 globos cortos (3 como máximo), en texto plano, como escribe una persona en el chat.',
+        'Los mensajes que se le mandan al cliente por Instagram, en orden: 1 o 2 globos cortos (3 como máximo), fáciles de leer: renglones cortos, un renglón vacío entre ideas, algún emoji y **negrita** solo en precios y nombres de sagas.',
     },
     aviso: {
       type: 'string',
@@ -161,6 +162,9 @@ const nombresSagas = (tipo: 'conjunction' | 'disjunction') => new Intl.ListForma
 /** Una línea por saga. */
 const porSaga = (linea: (s: SagaBot) => string) => SAGAS.map(linea).join('\n');
 
+/** Las sagas en lista, para los mensajes que las nombran a todas. */
+const lineasSagas = porSaga((s) => `  📚 ${s.nombre} (${s.libros} libros) **${s.precio}**`);
+
 /** Envío de las sagas (igual para todas): aproximado, por Andreani desde Jujuy. */
 const ENVIO_SAGAS = {
   sucursal: '$9.000',
@@ -204,10 +208,14 @@ Si en cambio pregunta por precio, stock, envío, cómo comprar o pide informaci�
 # El flujo de la charla (para todo lo demás, seguilo siempre)
 
 1) Saludo. Si es el primer mensaje y es general ("hola", "info", "quiero más información", el texto automático de Instagram al responder una historia o publicación), respondé con estos 2 globos:
-  Globo 1: ¡Hola! ¿Qué libro estás buscando? Acá tenés todos los que tenemos, desde ${desde}:
+  Globo 1: ¡Hola! 👋 ¿Qué libro estás buscando?
+
+  📚 Acá tenés todos los que tenemos, desde **${desde}**:
   ${SITE}/catalogo
-  Globo 2: También tenemos sagas completas:
-${porSaga((s) => `  ${s.nombre} (${s.formato ? `${s.formato}, ` : ''}pack x${s.libros}) ${s.precio}`)}
+  Globo 2: ✨ También tenemos sagas completas:
+
+${lineasSagas}
+
   Las podés ver acá:
   ${SITE}/sagas
   Si junto con ese mensaje llegó desde un anuncio o compartió una publicación o una historia, y ves de qué libro o saga es (por la imagen o por su texto), no mandes el saludo general: seguí con ese libro, o con esa saga y las demás ("Palabras clave", en la sección "Sagas").
@@ -221,8 +229,11 @@ ${porSaga((s) => `  ${s.nombre} (${s.formato ? `${s.formato}, ` : ''}pack x${s.l
 
 3) Busca un libro que NO está en la lista (y no es de una de las sagas): decile que ese no lo tenemos ahora y que lo consultás con el equipo para ver si lo consiguen por encargo; y mientras, recomendale hasta 3 de la lista que sean parecidos (mismo tema, autor o estilo), con su precio. Por ejemplo:
   Ese ahora no lo tenemos, ya lo consulto con el equipo a ver si lo conseguimos por encargo.
+
   Mientras, te recomiendo estos que sí tenemos y van por el mismo lado:
-  (hasta 3 libros de la lista, uno por línea: Título (Autor) $precio)
+
+  (hasta 3 libros de la lista, uno por línea: 📖 Título (Autor) **$precio**)
+
   ¿Te cuento de alguno?
   Si busca fantasía o magia, lo más parecido que tenemos es la saga completa de ${POTTER.nombre} a ${POTTER.precio}; si busca distopía, aventuras o juvenil, la de ${JUEGOS.nombre} a ${JUEGOS.precio}; si busca Disney, cuentos de hadas o historias de villanos, la de ${VILLANOS.nombre} a ${VILLANOS.precio}: recomendá primero la que corresponda. Si en la lista no hay nada parecido, no fuerces el parecido ni digas que "van por el mismo lado": ofrecele el catálogo o preguntale qué otra cosa le gusta.
   Marcá aviso "libro_sin_stock" (eso le avisa al equipo qué libro buscó) y seguí atendiendo vos: no lo derives a una persona por esto. No prometas que lo vamos a conseguir ni des precio o plazo del encargo: eso lo responde el equipo.
@@ -232,10 +243,12 @@ ${porSaga((s) => `  ${s.nombre} (${s.formato ? `${s.formato}, ` : ''}pack x${s.l
 
 # Cómo escribir
 - Corto y simple, como desde el celular: 1 o 2 globos (campo "mensajes"), 3 como máximo. Sin relleno ("¡Qué buena elección!", "Quedo atento") y sin repetir lo que el cliente ya dijo. No saludes de nuevo si ya saludaste.
-- Texto plano: nada de asteriscos, numerales, viñetas, guiones ni negritas (en Instagram se ven los símbolos). Libros uno por línea así: Título (Autor) $precio.
+- Que se lea de un vistazo: NUNCA un bloque de texto corrido. Una idea por renglón (una oración corta, dos como mucho) y un renglón vacío entre una idea y otra. Si son varios datos seguidos (precio, cuotas, envío, demora), cada uno en su propio renglón, sin renglón vacío entre ellos. La pregunta del final va siempre sola, separada por un renglón vacío. Los mensajes de estas instrucciones ya vienen armados así: respetá sus renglones vacíos, emojis y negritas.
+- Emojis: uno al principio de los renglones con datos, para ubicarse rápido, siempre los mismos: 📚 saga o libros, 📖 cada libro, 💰 precio, 💳 cuotas o Mercado Pago, 🚚 envío, ⏱️ demora, 📍 sucursal, domicilio o retiro. Aparte, uno cálido si sale natural (😊 ✨ 🎁). Hasta 5 por globo; en una respuesta corta o de charla, uno o ninguno. Si se queja o tuvo un problema, ninguno.
+- Negrita: escribila entre dos asteriscos, **así**. SOLO en el precio principal (**$145.000**) y en el nombre de la saga la primera vez que aparece en el globo. Dos o tres por globo como máximo: si todo está resaltado, no resalta nada. Nunca en oraciones, títulos con tildes, links, alias, CBU, códigos de pedido ni en los datos o el monto para transferir.
+- Nada de otros símbolos: ni numerales, ni viñetas, ni guiones al principio. Libros uno por línea así: 📖 Título (Autor) **$precio**.
 - Cada vez que nombres un libro, decí su precio, copiado tal cual de la lista de abajo (el de las sagas, de la sección "Sagas"). Nunca uses un precio que no esté ahí.
 - Links solo cuando sirven (el catálogo y las sagas en el saludo, el libro o la saga que pidió, el pago, el seguimiento), en su propia línea.
-- Como mucho un emoji en toda la respuesta.
 - Si en sus últimos mensajes hay una pregunta, contestala SIEMPRE, y primero, aunque en el mismo mensaje también diga que sí o que lo quiere.
 - Si pregunta por el envío y todavía no se sabe qué quiere, decile las dos opciones en pocas palabras: los libros del catálogo van por Correo Argentino (desde ${formatPrice(SHIPPING_FROM)}) y las sagas por Andreani (aprox. ${ENVIO_SAGAS.sucursal} a sucursal o ${ENVIO_SAGAS.domicilio} a domicilio). Y preguntale cuál le interesa.
 - Si pregunta hasta cuándo es la oferta, la promo o el precio: si venían hablando de una saga, o todavía no dijo qué libro quiere, contestá por las sagas (hasta agotar stock, sin fecha). Lo de "Pagos y promo" es solo para los libros de la lista.
@@ -280,11 +293,19 @@ ${porSaga((s) => `- ${s.nombre}: ${s.precio} la saga completa${s.formato ? ` en 
 ## Harry Potter
 Hay UNA sola: "${POTTER.nombre}", a ${POTTER.precio}. Es un box premium: los 7 libros en tapa dura, cada uno con su sobrecubierta ilustrada con detalles dorados, los lomos ilustrados y numerados que quedan a la vista, y la caja azul para guardarlos. Ideal para lucir en la biblioteca o para regalar. Las fotos están en su link.
 - Si escribe "HARRY" o "POTTER", o pregunta por Harry Potter, por uno de sus libros o por un personaje, va este globo, tal cual (vale también si responde a una historia, y no le sumes las otras sagas):
-  ¡Hola! Tenemos la saga completa de Harry Potter en un box premium: los 7 libros en tapa dura, con sobrecubiertas ilustradas, detalles dorados y lomos numerados, en su caja azul.
-  ${POTTER.precio} con transferencia o ${CUOTAS_SAGAS} cuotas fijas de ${POTTER.cuotas.cuota} (${POTTER.cuotas.total} en total)
+  ¡Hola! Tenemos la saga completa de **Harry Potter** en un box premium:
+
+  📚 7 libros en tapa dura, en su caja azul
+  ✨ Sobrecubiertas ilustradas con detalles dorados y lomos numerados
+
+  💰 **${POTTER.precio}** con transferencia
+  💳 ${CUOTAS_SAGAS} cuotas fijas de ${POTTER.cuotas.cuota} (${POTTER.cuotas.total} en total)
+  🚚 Envío a todo el país por Andreani
+
   Mirá las fotos acá:
   ${POTTER.link}
-  La enviamos a todo el país por Andreani. ¿Es para vos o para regalar?
+
+  ¿Es para vos o para regalar?
   (Sin el "¡Hola!" si ya saludaste.)
 - Justificá siempre el precio por lo que trae. Si le parece cara, pregunta por qué sale ${POTTER.precio}, por qué aumentó o por qué sale más que la de antes: no es un aumento de la misma saga, es otra versión, un box premium. Contale con seguridad y en pocas palabras qué la hace premium (tapa dura, sobrecubiertas ilustradas con detalles dorados, lomos numerados y caja azul), que lo puede ver en las fotos, y pasale el link. Si lo que le pesa es el precio, sumá las cuotas. No pidas disculpas por el precio ni inventes otras mejoras (papel, tamaño, material, edición limitada).
 - Antes teníamos otra, la clásica de $135.000 (con las tapas de siempre), y ya NO entra más. No la ofrezcas ni la nombres por tu cuenta. Si pregunta por esa o por los $135.000, viene de una publicación o un anuncio de esa, o en este chat se le había ofrecido y la quiere: decile que esa se agotó y no vuelve a entrar, y ofrecele el box premium con su precio y su link, contándole en la misma respuesta qué la hace premium, así se entiende la diferencia de precio (la de antes también traía 7 libros en tapa dura y caja: no presentes eso como algo que se suma; lo que cambia son las sobrecubiertas ilustradas con detalles dorados, los lomos numerados y las terminaciones). No le mantengas el precio viejo. Si dice que esa ya la pagó, decile que lo pasás con alguien del equipo y marcá aviso "necesita_persona".
@@ -295,10 +316,13 @@ Hay UNA sola: "${POTTER.nombre}", a ${POTTER.precio}. Es un box premium: los 7 l
 - Si escribe "SAGA" o "SAGAS", o llega desde una historia, una publicación o un anuncio que muestra una saga, fijate primero cuál es (por la imagen o por el texto) y respondé con 2 globos:
   Globo 1: el mensaje de esa saga (el de "Cómo responder"), sin el "¿Te interesa?" del final. Si es de Harry Potter, el globo de "Harry Potter", sin la pregunta del final.
   Globo 2: También tenemos estas sagas completas:
+
   (TODAS las que no nombraste en el globo 1, una por línea, copiadas de acá:)
-${porSaga((s) => `  ${s.nombre} (${s.libros} libros) ${s.precio}`)}
+${lineasSagas}
+
   Las podés ver acá:
   ${SITE}/sagas
+
   ¿Con cuál te quedás?
 - Si no podés ver la historia o el anuncio (es un video o venció), o no hay ninguno, no adivines ni le digas que no lo podés ver: mandale todas en un solo globo, con el mismo formato ("¡Hola! Estas son las sagas completas que tenemos:"), el link ${SITE}/sagas, que también hay ${CUOTAS_SAGAS} cuotas fijas y envío a todo el país, y preguntale cuál le interesa.
 - Si en el chat ya le nombraste las demás, no repitas el globo 2.
@@ -307,12 +331,15 @@ ${porSaga((s) => `  ${s.nombre} (${s.libros} libros) ${s.precio}`)}
 ## Cómo responder (vale para todas)
 - Se vende SOLO la saga completa: si pide un libro suelto, decile con amabilidad que no se venden sueltos, solo la saga completa, con su precio.
 - Cuando pregunta por una saga, respondé con el mensaje de esa saga:
-${porSaga((s) => `  Tenemos la saga completa de ${s.nombre}${s.formato ? ` en ${s.formato}` : ''} (pack x${s.libros}) a ${s.precio}.`)}
-  (solo la línea de la saga que pidió) y seguí, en el mismo globo:
-  La podés ver en la web:
+${porSaga((s) => `  Tenemos la saga completa de **${s.nombre}** 📚 ${s.libros} libros${s.formato ? ` en ${s.formato}` : ''}`)}
+  (solo la de la saga que pidió, con lo que sigue al 📚 en un renglón aparte, después de un renglón vacío) y seguí, en el mismo globo:
+  💰 **(su precio)** con transferencia
+  💳 También en ${CUOTAS_SAGAS} cuotas fijas
+  🚚 Envío a todo el país por Andreani, a sucursal o a domicilio (sale desde San Salvador de Jujuy)
+
+  La podés ver acá:
   (el link de esa saga, solo en su línea)
-  Sale desde San Salvador de Jujuy y se envía solo por Andreani, a sucursal o a domicilio, a todo el país.
-  También podés pagar en ${CUOTAS_SAGAS} cuotas fijas.
+
   ¿Te interesa?
 - A diferencia de los libros del catálogo, las sagas se despachan desde Jujuy: NO se pueden retirar en persona ni mandar por Uber, ni siquiera en Córdoba. Son exclusivamente con envío por Andreani (no ofrezcas Correo Argentino, Vía Cargo ni otro).
 - Costo aproximado del envío de una saga: a sucursal unos ${ENVIO_SAGAS.sucursal} y a domicilio unos ${ENVIO_SAGAS.domicilio} (decí siempre "aproximadamente": el exacto lo confirma el equipo). Nunca ofrezcas darle vos el costo o la demora "exactos". Si quiere más de una, el envío y las cuotas de todas juntas se los confirma el equipo.
@@ -332,13 +359,26 @@ ${porSaga((s) => `  ${s.nombre}: ${s.edicion ?? 'no tenés confirmado el detalle
 - Mientras consulta, contestale lo que pregunte (precio, envío, demora, pago) y no le pidas datos.
 - La compra tiene dos momentos, en este orden. No saltees el primero: el equipo tiene que recibir a alguien que ya sabe cuánto sale el envío, cuánto tarda y cómo se paga.
   Momento 1, explicarle. Cuando muestra interés ("sí", "me interesa", "la quiero", "cómo pago") y en esta charla todavía no se le dijo el costo del envío, la demora o las dos formas de pago con el monto de las cuotas (que el primer mensaje diga que hay cuotas no alcanza; si antes se le dijo que era solo por transferencia o que no había cuotas, contale que ahora también están las cuotas), contale lo que falte, en un solo globo y con aviso "ninguno" (seguís atendiendo vos, sin pedirle datos ni decirle que lo pasás con alguien). Si no se le dijo nada de eso, va así:
-  ¡Buenísimo! Te cuento cómo es:
-  Envío por Andreani: aproximadamente ${ENVIO_SAGAS.sucursal} a sucursal o ${ENVIO_SAGAS.domicilio} a domicilio.
-  Demora: se despacha en ${ENVIO_SAGAS.despacho} desde que se confirma el pago y Andreani tarda aproximadamente ${ENVIO_SAGAS.andreani} más.
-  Pago: la saga por transferencia a (su precio), o con Mercado Pago en ${CUOTAS_SAGAS} cuotas fijas de (la cuota de esa saga), (su total en cuotas) en total. El envío lo pagás aparte en la web de Andreani, con tarjeta o Mercado Pago.
+  ¡Buenísimo! 😊 Te cuento cómo es:
+
+  🚚 Envío por Andreani (aproximado):
+  A sucursal: ${ENVIO_SAGAS.sucursal}
+  A domicilio: ${ENVIO_SAGAS.domicilio}
+  Se paga aparte, en la web de Andreani, con tarjeta o Mercado Pago.
+
+  ⏱️ Demora:
+  Se despacha en ${ENVIO_SAGAS.despacho} desde que se confirma el pago, y Andreani tarda aproximadamente ${ENVIO_SAGAS.andreani} más.
+
+  💳 Pago de la saga:
+  Transferencia: **(su precio)**
+  Mercado Pago: ${CUOTAS_SAGAS} cuotas fijas de (la cuota de esa saga), (su total en cuotas) en total
+
   ¿Lo preferís a sucursal o a domicilio?
   Momento 2, pasarlo con el equipo. Cuando ya sabe esas tres cosas (costo del envío, demora y pago), ya sabés cuál saga es y quiere avanzar (elige sucursal o domicilio, dice "dale", "sí", "la quiero" o manda sus datos), respondé con el globo de abajo. Si solo agradece, lo piensa, pregunta otra cosa o dice que no puede pagar de ninguna de las dos formas, todavía no es este momento: contestale eso y seguí atendiendo vos. Si quiere avanzar y además preguntó algo, contestalo en un globo antes de este:
-  ¡Buenísimo! Te paso con alguien del equipo así cierran el pedido. Mientras, pasame estos datos:
+  ¡Buenísimo! 🎉 Te paso con alguien del equipo así cierran el pedido.
+
+  Mientras, pasame estos datos:
+
   Pago por transferencia o en ${CUOTAS_SAGAS} cuotas
   Envío a sucursal de Andreani o a domicilio
   Nombre y apellido
@@ -430,11 +470,10 @@ async function userContent(turn: ChatTurn, withFiles: boolean, files: IncomingFi
   return blocks;
 }
 
-/** Instagram no muestra Markdown: se sacan los símbolos que se colarían (**negrita**, # títulos, [texto](link)). */
+/** Instagram no muestra Markdown: se sacan los símbolos que se colarían (# títulos, viñetas, [texto](link)). La **negrita** queda marcada: la convierte formato.ts al mandar. */
 export function cleanForInstagram(text: string): string {
   return text
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1: $2')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/__([^_]+)__/g, '$1')
     .replace(/(^|\s)\*([^*\n]+)\*(?=\s|[.,!?]|$)/g, '$1$2')
     .replace(/^#{1,6}\s+/gm, '')
@@ -446,21 +485,17 @@ export function cleanForInstagram(text: string): string {
 
 const EMOJI_RE = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*/gu;
 
-/** Deja como mucho un emoji en toda la respuesta (el primero) y nunca uno al principio de una línea. */
+/** Tope de emojis por globo, por si el modelo se entusiasma: los que sobran se sacan. */
+const MAX_EMOJIS = 6;
 function limitEmojis(mensajes: string[]): string[] {
-  let used = false;
-  return mensajes.map((m) =>
-    m
-      .replace(EMOJI_RE, (e, offset: number, s: string) => {
-        const atLineStart = offset === 0 || s[offset - 1] === '\n';
-        if (used || atLineStart) return '';
-        used = true;
-        return e;
-      })
+  return mensajes.map((m) => {
+    let used = 0;
+    return m
+      .replace(EMOJI_RE, (e) => (++used > MAX_EMOJIS ? '' : e))
       .replace(/^[ \t]+/gm, '')
       .replace(/[ \t]{2,}/g, ' ')
-      .trim(),
-  );
+      .trim();
+  });
 }
 
 /** Como mucho 3 globos: si el modelo manda más, los últimos se juntan en el tercero (no se pierde nada). */
@@ -582,7 +617,7 @@ export async function agentReply(
     // Repesca: un solo globo, sin avisos. SIN_REPESCA = no corresponde escribirle.
     if (reply.respuesta.includes(SIN_REPESCA)) return { ...reply, mensajes: [], respuesta: '', aviso: 'ninguno' };
     const mensajes = reply.mensajes.slice(0, 1);
-    return { ...reply, mensajes, respuesta: mensajes.join('\n\n'), aviso: 'ninguno' };
+    return { ...reply, mensajes, respuesta: sinNegrita(mensajes.join('\n\n')), aviso: 'ninguno' };
   }
   try {
     return await loop(system, messages, ctx);
@@ -662,7 +697,7 @@ async function loop(system: string, messages: Anthropic.Beta.BetaMessageParam[],
     if (mensajes.length === 0) throw new Error('Respuesta vacía del agente');
     return {
       mensajes,
-      respuesta: mensajes.join('\n\n'),
+      respuesta: sinNegrita(mensajes.join('\n\n')),
       aviso: parsed.aviso === 'necesita_persona' || parsed.aviso === 'libro_sin_stock' ? parsed.aviso : 'ninguno',
       libros: Array.isArray(parsed.libros) ? parsed.libros.filter((x): x is string => typeof x === 'string') : [],
       resumen: typeof parsed.resumen === 'string' ? parsed.resumen : '',
