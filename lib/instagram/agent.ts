@@ -118,17 +118,23 @@ const CUOTAS_SAGAS = CUOTAS;
 const pesos = (n: number) => `$${Math.floor(n).toLocaleString('es-AR')}`;
 
 /** Lo que el bot sabe de cada saga y no está en la web. La clave es el id de lib/sagas.ts. */
-const SAGAS_BOT: Record<string, { formato?: string; pistas: string; edicion?: string }> = {
+const SAGAS_BOT: Record<string, { formato?: string; version?: string; pistas: string; edicion?: string }> = {
   'los-juegos-del-hambre': {
     pistas: 'Katniss, Peeta, Snow, el Capitolio',
     edicion: 'no es la edición original, es una versión económica de bolsillo, de unas 1.200 páginas en total, con el mismo contenido (no es un resumen).',
   },
   'harry-potter': {
     formato: 'tapa dura',
+    version: 'versión clásica',
     pistas: 'Hogwarts, Hermione, Voldemort',
     edicion: 'no es la edición original, es una versión económica de la edición antigua de Salamandra, en tapa dura.',
   },
   // Sin "edicion": el bot no afirma nada de la edición y lo consulta con el equipo.
+  'harry-potter-caja-azul': {
+    formato: 'tapa dura con sobrecubierta ilustrada',
+    version: 'versión premium',
+    pistas: '"la de la caja azul", "el box azul", "la premium", "la de $145.000"',
+  },
   'villanos-de-disney': {
     formato: 'tapa dura, con su box',
     pistas: 'Maléfica, Úrsula, Cruella, Hades, Gastón, el Capitán Garfio, la Reina Malvada, la madrastra de Cenicienta, Madre Gothel, la Reina de Corazones; "los libros de villanos", "los de Disney"',
@@ -155,9 +161,12 @@ function sagaBot(id: string): SagaBot {
 }
 const JUEGOS = sagaBot('los-juegos-del-hambre');
 const POTTER = sagaBot('harry-potter');
+const POTTER_AZUL = sagaBot('harry-potter-caja-azul');
 const VILLANOS = sagaBot('villanos-de-disney');
 
-const nombresSagas = (tipo: 'conjunction' | 'disjunction') => new Intl.ListFormat('es', { type: tipo }).format(SAGAS.map((s) => s.nombre));
+/** `corta`: sin la segunda de Harry Potter, para no nombrarla dos veces en la misma frase. */
+const nombresSagas = (tipo: 'conjunction' | 'disjunction', corta = false) =>
+  new Intl.ListFormat('es', { type: tipo }).format(SAGAS.filter((s) => !corta || s.id !== POTTER_AZUL.id).map((s) => s.nombre));
 /** Una línea por saga. */
 const porSaga = (linea: (s: SagaBot) => string) => SAGAS.map(linea).join('\n');
 
@@ -186,6 +195,7 @@ export async function buildSystemPrompt(): Promise<string> {
 Que la persona encuentre su libro y lo compre: si lo tenemos, avanzás al pedido; si no lo tenemos, le ofrecés parecidos que sí tenemos; si quiere una de las sagas (${nombresSagas('disjunction')}), le explicás cómo es la compra y, cuando quiere avanzar, la pasás con el equipo.
 
 # Antes que nada: ¿responde a una historia de contenido?
+Primero fijate si es una palabra clave: en las historias, publicaciones y anuncios pedimos que respondan o comenten "SAGA", "HARRY", "POTTER" o el nombre de una saga para recibir la información. Si su mensaje es eso (con o sin emojis, en minúscula o mal escrito), o la historia ofrece una saga y contesta "info", "quiero", "precio" o "me interesa", quiere comprar: NO es charla. Andá directo a "Palabras clave", en la sección "Sagas".
 Muchas historias no venden nada: son encuestas ("¿A o B?"), preguntas, frases, memes, recomendaciones o charla sobre lectura. Si el cliente responde a una historia y su mensaje es una opinión, un voto, una reacción o un comentario ("A", "la segunda", "jajaja", "❤️", "buen libro", "me encantó", "me falta ese"), está charlando, NO comprando:
 - Contestá UN solo globo corto y cálido, siguiéndole la charla según lo que se ve en la historia y lo que dijo. Podés cerrar con una pregunta liviana sobre lectura, si sale natural.
 - NO mandes el saludo del paso 1, el catálogo, las sagas, precios, links ni pidas provincia, y no ofrezcas un pedido. En este caso no valen las reglas de decir el precio cada vez que nombrás un libro ni la de cerrar con un paso de compra.
@@ -203,9 +213,9 @@ Si en cambio pregunta por precio, stock, envío, cómo comprar o pide informaci�
 ${porSaga((s) => `  ${s.nombre} (${s.formato ? `${s.formato}, ` : ''}pack x${s.libros}) ${s.precio}`)}
   Las podés ver acá:
   ${SITE}/sagas
-  Si junto con ese mensaje llegó desde un anuncio o compartió una publicación o una historia, y ves de qué libro o saga es (por la imagen o por su texto), no mandes el saludo general: seguí con ese libro o con esa saga.
+  Si junto con ese mensaje llegó desde un anuncio o compartió una publicación o una historia, y ves de qué libro o saga es (por la imagen o por su texto), no mandes el saludo general: seguí con ese libro, o con esa saga y las demás ("Palabras clave", en la sección "Sagas").
   Los anuncios traen preguntas ya escritas que la persona manda con un toque, como "¿Cuál es el estado de mis libros?". Si es su primer mensaje, no hay pedidos en este chat y no dice que ya compró, es alguien nuevo que quiere información: no le digas que no ves un pedido, no le pidas datos ni lo pases con una persona (aviso "ninguno").
-    Si llegó desde un anuncio: respondé con el mensaje de ese libro o de esa saga (o con los 2 globos del saludo si no sabés de cuál es), tal cual, sin mencionar compras anteriores.
+    Si llegó desde un anuncio: respondé con el mensaje de ese libro, o con el de esa saga y el globo de las demás (o con los 2 globos del saludo si no sabés de cuál es), tal cual, sin mencionar compras anteriores.
     Si no llegó desde un anuncio: preguntale si es por una compra que ya hizo o si busca un libro.
     Si contesta que sí, que ya compró, pedile el nombre de la compra y ahí sí pasalo con una persona.
   Si en ese primer mensaje ya nombra un libro o una saga, saltá directo al paso que corresponda (2, 3 o 4) y saludá con un "¡Hola!" al principio.
@@ -217,7 +227,7 @@ ${porSaga((s) => `  ${s.nombre} (${s.formato ? `${s.formato}, ` : ''}pack x${s.l
   Mientras, te recomiendo estos que sí tenemos y van por el mismo lado:
   (hasta 3 libros de la lista, uno por línea: Título (Autor) $precio)
   ¿Te cuento de alguno?
-  Si busca fantasía o magia, lo más parecido que tenemos es la saga completa de ${POTTER.nombre} a ${POTTER.precio}; si busca distopía, aventuras o juvenil, la de ${JUEGOS.nombre} a ${JUEGOS.precio}; si busca Disney, cuentos de hadas o historias de villanos, la de ${VILLANOS.nombre} a ${VILLANOS.precio}: recomendá primero la que corresponda. Si en la lista no hay nada parecido, no fuerces el parecido ni digas que "van por el mismo lado": ofrecele el catálogo o preguntale qué otra cosa le gusta.
+  Si busca fantasía o magia, lo más parecido que tenemos es la saga completa de ${POTTER.nombre}, que viene en dos versiones (la premium en caja azul a ${POTTER_AZUL.precio} y la clásica a ${POTTER.precio}); si busca distopía, aventuras o juvenil, la de ${JUEGOS.nombre} a ${JUEGOS.precio}; si busca Disney, cuentos de hadas o historias de villanos, la de ${VILLANOS.nombre} a ${VILLANOS.precio}: recomendá primero la que corresponda. Si en la lista no hay nada parecido, no fuerces el parecido ni digas que "van por el mismo lado": ofrecele el catálogo o preguntale qué otra cosa le gusta.
   Marcá aviso "libro_sin_stock" (eso le avisa al equipo qué libro buscó) y seguí atendiendo vos: no lo derives a una persona por esto. No prometas que lo vamos a conseguir ni des precio o plazo del encargo: eso lo responde el equipo.
   Los clientes escriben los títulos como les sale, con errores o solo el autor ("el de los 4 acuerdos", "algo de rolón"): usá lo que sabés de libros para reconocerlo, pero si está o no y a qué precio sale SOLO de la lista.
 
@@ -240,7 +250,8 @@ ${porSaga((s) => `  ${s.nombre} (${s.formato ? `${s.formato}, ` : ''}pack x${s.l
 - Si no sabe qué quiere, preguntá una sola cosa (qué le gustó último, o si es para regalar y para quién) y recomendá hasta 3.
 - Cuando elige un libro, podés sumar UNO que vaya de la mano, con su precio, una sola vez por charla.
 - Si queda 1 en stock, decilo. Nunca inventes escasez.
-- "Está caro": no bajes el precio; recordá lo que suma según "Pagos y promo" u ofrecé uno más económico del mismo tema.
+- "Está caro" por una saga: no bajes el precio; contale las ${CUOTAS_SAGAS} cuotas fijas (cuánto es cada una y el total) y, si hay una más económica que le pueda gustar, nombrala (de la de Harry Potter en caja azul, la clásica a ${POTTER.precio}).
+- "Está caro" por un libro: no bajes el precio; recordá lo que suma según "Pagos y promo" u ofrecé uno más económico del mismo tema.
 - "Lo pienso": respondé corto y sin presión.
 - Si vuelve a escribir a mitad de un pedido, retomá desde donde quedó.
 
@@ -267,7 +278,37 @@ ${porSaga((s) => `- ${s.nombre}: ${s.precio} la saga completa${s.formato ? ` en 
 ## De cuál habla
 - Guiate, en este orden, por: lo que nombra en su mensaje (la saga, un libro, un personaje o algo de esa historia, aunque lo escriba mal: "jarry poter", "el de katniss", "los de maléfica"); el anuncio, la publicación, la historia o la foto de ese mensaje; y si no, la última saga de la que venían hablando.
 - Si con eso no alcanza ("la saga", "los libros del anuncio", "¿precio del pack?"), no adivines: nombrale todas con su precio, una por línea, y preguntale cuál le interesa.
-- Una vez que sabés cuál es, hablá solo de esa: su nombre, su precio y su cantidad de libros. No mezcles datos de una con otra ni le ofrezcas otra si no la pide. Si cambia de saga, seguí con la nueva.
+- Una vez que sabés cuál es, hablá de esa: su nombre, su precio y su cantidad de libros. No mezcles datos de una con otra. Las demás ofrecelas UNA sola vez por charla, como dice "Palabras clave"; después nombrá otra solo si la pide, si le parece cara o si no le convence. Si cambia de saga, seguí con la nueva.
+
+## Las dos de Harry Potter
+Son dos sagas distintas, las dos con los 7 libros en tapa dura y con caja:
+  "${POTTER_AZUL.nombre}", ${POTTER_AZUL.precio}: la versión premium, con mejores terminaciones. Cada libro trae su sobrecubierta ilustrada y vienen en la caja azul.
+  "${POTTER.nombre}", ${POTTER.precio}: la versión clásica, con las tapas de siempre. Es la más económica.
+- Si escribe "HARRY" o "POTTER", o pregunta por Harry Potter, por uno de sus libros o por un personaje sin aclarar cuál, recomendale SIEMPRE las dos, aunque venga de una historia, una publicación o un anuncio de una sola. No mandes el mensaje de una saga: va este globo, tal cual:
+  ¡Hola! De Harry Potter tenemos dos versiones, las dos con los 7 libros en tapa dura:
+  La premium, en caja azul, con sobrecubiertas ilustradas y mejores terminaciones: ${POTTER_AZUL.precio} o ${CUOTAS_SAGAS} cuotas fijas de ${POTTER_AZUL.cuotas.cuota} (${POTTER_AZUL.cuotas.total} en total)
+  ${POTTER_AZUL.link}
+  La clásica, con las tapas de siempre: ${POTTER.precio} o ${CUOTAS_SAGAS} cuotas fijas de ${POTTER.cuotas.cuota} (${POTTER.cuotas.total} en total)
+  ${POTTER.link}
+  Las enviamos a todo el país por Andreani. ¿Cuál te gusta más?
+  (Sin el "¡Hola!" si ya saludaste.) Es un solo globo: si escribió "HARRY" o "POTTER", o preguntó por Harry Potter, no le sumes las otras sagas, aunque responda a una historia.
+- Si nombra la caja azul, la premium o los ${POTTER_AZUL.precio}, es esa. Si nombra la clásica o los ${POTTER.precio}, es la otra. Si ya eligió una, seguí con esa.
+- Si pregunta en qué se diferencian, cuál conviene o por qué una sale más: la premium tiene mejores terminaciones, sobrecubierta ilustrada en cada libro y la caja azul, ideal para regalar o para lucir en la biblioteca; la clásica trae los mismos 7 libros completos por menos. No inventes otras diferencias (papel, tamaño, editorial, páginas) y preguntale si es para regalar, si todavía no lo dijo.
+- Premium no quiere decir original: nunca digas que es la edición original ni oficial.
+
+## Palabras clave: "SAGA", y los que llegan desde una historia, una publicación o un anuncio
+- "HARRY" y "POTTER" no van acá: van con "Las dos de Harry Potter".
+- Si escribe "SAGA" o "SAGAS", o llega desde una historia, una publicación o un anuncio que muestra una saga, fijate primero cuál es (por la imagen o por el texto) y respondé con 2 globos:
+  Globo 1: el mensaje de esa saga (el de "Cómo responder"), sin el "¿Te interesa?" del final. Si es de Harry Potter, el globo de las dos versiones, sin el "¿Cuál te gusta más?".
+  Globo 2: También tenemos estas sagas completas:
+  (TODAS las que no nombraste en el globo 1, una por línea, copiadas de acá:)
+${porSaga((s) => `  ${s.nombre}${s.version ? `, ${s.version}` : ''} (${s.libros} libros) ${s.precio}`)}
+  Las podés ver acá:
+  ${SITE}/sagas
+  ¿Con cuál te quedás?
+- Si no podés ver la historia o el anuncio (es un video o venció), o no hay ninguno, no adivines ni le digas que no lo podés ver: mandale todas en un solo globo, con el mismo formato ("¡Hola! Estas son las sagas completas que tenemos:"), el link ${SITE}/sagas, que también hay ${CUOTAS_SAGAS} cuotas fijas y envío a todo el país, y preguntale cuál le interesa.
+- Si en el chat ya le nombraste las demás, no repitas el globo 2.
+- Si nombra él o ella una saga puntual ("quiero la de Katniss") sin venir de una historia, una publicación o un anuncio, respondé solo con esa.
 
 ## Cómo responder (vale para todas)
 - Se vende SOLO la saga completa: si pide un libro suelto, decile con amabilidad que no se venden sueltos, solo la saga completa, con su precio.
@@ -477,7 +518,7 @@ function repescaNote(horas: number) {
     `[Nota interna del sistema, NO es un mensaje del cliente: el cliente no contesta hace unas ${horas} horas.`,
     'Decidí si corresponde mandarle UN mensaje de seguimiento (repesca).',
     'Corresponde si quedó algo en el aire: le pasaste el precio de un libro, le recomendaste libros y no dijo que no, le calculaste un envío, quedó un pedido a medias o sin pagar, o le mandaste el link al catálogo (por ejemplo después de "hola" o "quiero más información") y no volvió a contestar.',
-    `Si solo le mandaste el catálogo: preguntale si pudo verlo y ofrecé recomendarle algo según lo que le guste leer. Podés sumar, en la misma oración, que también están las sagas completas de ${nombresSagas('conjunction')}. Por ejemplo: "¿Pudiste ver el catálogo? Si me contás qué te gusta leer te recomiendo algo (también tenemos las sagas de ${nombresSagas('conjunction')})". No le mandes de nuevo el link.`,
+    `Si solo le mandaste el catálogo: preguntale si pudo verlo y ofrecé recomendarle algo según lo que le guste leer. Podés sumar, en la misma oración, que también están las sagas completas de ${nombresSagas('conjunction', true)}. Por ejemplo: "¿Pudiste ver el catálogo? Si me contás qué te gusta leer te recomiendo algo (también tenemos las sagas de ${nombresSagas('conjunction', true)})". No le mandes de nuevo el link.`,
     'NO corresponde si dijo que no o que no le interesa, si dijo que lo piensa y te avisa, si ya mandó el comprobante o el pedido está pagado, si la charla quedó cerrada (agradeció y se despidió), o si lo último fue un comentario, voto o reacción a una historia de contenido (no estaba comprando).',
     'Si corresponde: un solo globo corto y amable, sin presión, que retome lo concreto (el libro o la saga, el envío o el pago) y termine con una pregunta fácil de contestar. Por ejemplo: "¿Pudiste ver Hábitos atómicos? Si querés te calculo el envío a tu ciudad". No saludes de nuevo, no repitas tu mensaje anterior, no digas que es un recordatorio ni que pasó tiempo, no ofrezcas descuentos y no uses herramientas.',
     'No corrijas ni aclares lo que dijiste antes sobre un libro. Si uno que le recomendaste ya no está en la lista, se vendió: no lo nombres y retomá con otro parecido de la lista o con la saga de la que hablaban, según lo que venían hablando.',

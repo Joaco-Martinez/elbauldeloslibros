@@ -58,6 +58,8 @@ export interface VentaManual {
 export const SAGAS_VENTA = {
   juegos: { lineaId: 'saga', nombre: 'Los juegos del hambre', titulo: 'Saga Los juegos del hambre (despacha el proveedor)', libros: 5, cobrado: '78.000', costo: '55.000' },
   potter: { lineaId: 'saga-potter', nombre: 'Harry Potter', titulo: 'Saga Harry Potter (despacha el proveedor)', libros: 7, cobrado: '135.000', costo: '102.500' },
+  potterAzul: { lineaId: 'saga-potter-azul', nombre: 'Harry Potter en caja azul', titulo: 'Saga Harry Potter en caja azul (despacha el proveedor)', libros: 7, cobrado: '145.000', costo: '102.500' },
+  villanos: { lineaId: 'saga-villanos', nombre: 'Villanos de Disney', titulo: 'Saga Villanos de Disney (despacha el proveedor)', libros: 12, cobrado: '130.000', costo: '95.000' },
 } as const;
 export type SagaVenta = keyof typeof SAGAS_VENTA;
 export const isSagaVenta = (v: string): v is SagaVenta => Object.hasOwn(SAGAS_VENTA, v);
