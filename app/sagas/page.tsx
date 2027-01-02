@@ -26,7 +26,7 @@ export default function SagasPage() {
         <p>Completas, del primer libro al último. Las pedís por WhatsApp y te las mandamos a todo el país.</p>
       </PageHero>
       <section aria-label="Sagas disponibles" className="section-pad bg-cream text-ink">
-        <ul className="container-site grid gap-8 md:grid-cols-2">
+        <ul className="container-site grid gap-8 md:grid-cols-2 lg:grid-cols-3">
           {SAGAS.map((saga) => (
             <li key={saga.id} className="flex flex-col">
               <Link
